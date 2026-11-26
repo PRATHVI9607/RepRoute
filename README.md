@@ -23,15 +23,13 @@
 </p>
 
 <p align="center">
-  <i>An open-source, industrial edge-AI runtime that couples distribution-free Conformal Risk Control with state-aware cost optimization to slash IoT network bandwidth by up to <b>99.8%</b> while statistically guaranteeing diagnostic fidelity.</i>
+  <i>A research system for studying risk-aware edge-to-cloud representation selection, certification, and network cost under explicit evaluation assumptions.</i>
 </p>
 
 <!-- REPOSITORY LINKS -->
 [**Repository**](https://github.com/PRATHVI9607/RepRoute.git) • [**PRD Specification**](PRD.md) • [**Architecture**](docs/architecture.md) • [**Experimental Results**](docs/research/results.md) • [**Theory & Proofs**](docs/theory/)
 
 </div>
-
-<br/>
 
 <!-- LIVE WAVEFORM SIMULATION STRIP -->
 <div align="center">
@@ -42,7 +40,6 @@
 
 <!-- METRICS HUD STRIP -->
 <div align="center">
-  <img src="assets/banners/metrics-strip.svg" alt="RepRoute Verified Performance Metrics" width="100%"/>
 </div>
 
 ---
@@ -71,13 +68,15 @@
 
 ### The Industrial IoT Bottleneck
 
-In condition-based predictive maintenance, high-rate vibration accelerometers deployed on rotating machinery (bearings, gearboxes, turbines) sample continuously at **64,000 samples/sec (64 kHz)**. A single 64 ms diagnostic window produces **4,096 samples**, translating to **8,190 bytes** of uncompressed `int16` sensor data.
+In condition-based predictive maintenance, high-rate vibration accelerometers deployed on rotating machinery (bearings, gearboxes, turbines) sample continuously at **64,000 samples/sec (64 kHz)**. A single 64 ms diagnostic window produces **4,096 samples**, translating to **8,192 bytes** of uncompressed `int16` sensor data.
+
+The dashboard includes a **64 ms Window Analysis** view (`/windows`) for inspecting configured window dimensions and available representation profiles. It derives duration from each dataset's source metadata; a raw waveform preview appears only when processed window data is available through the backend.
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
 │  THE INDUSTRIAL EDGE DILEMMA                                                           │
 │                                                                                        │
-│  [64 kHz Sensor] ───►  8,190 Bytes / 64 ms window  ───►  ~1.024 Mbps per channel      │
+│  [64 kHz Sensor] ───►  8,192 Bytes / 64 ms window  ───►  ~1.024 Mbps per channel      │
 │                                                                                        │
 │  Continuous Uplink   ❌ Metered Cellular / Private LTE costs explode                   │
 │  Naive Compression   ❌ Destroys high-frequency transient impact peaks (fault signals) │
@@ -172,7 +171,7 @@ flowchart TD
     class D_RAW,W_GEN,SPLITS,TRAIN,DTAB,FIT_P,CALIB,BUNDLE lab;
 
     subgraph EDGE["⚡ EDGE RUNTIME (Online · numpy + onnxruntime only · No Torch)"]
-        SENS["64 kHz Sensor Window\n(8,190 Bytes)"] --> PROBE["Lightweight Probe φ(x)\n(20 features · < 0.4 ms)"]
+        SENS["64 kHz Sensor Window\n(8,192 Bytes)"] --> PROBE["Lightweight Probe φ(x)\n(20 features · < 0.4 ms)"]
         PROBE --> PRED["Sufficiency Predictor ĝ_r\n(K Score Vector)"]
         PRED --> CRC["Safe Set Filter S_λ\n(ĝ_r ≤ λ̂)"]
         CRC --> SEL["Cost Selector π\n(Greedy S1 / MPC S2)"]
@@ -217,22 +216,21 @@ To eliminate unmeasured communication overhead, every representation uses an ide
 Unlike prior works that compress along a single mathematical axis, RepRoute orchestrates a **heterogeneous spectrum** spanning raw signals, traditional signal processing, and neural bottlenecks:
 
 <div align="center">
-  <img src="assets/charts/representation-sizes.svg" alt="Payload Size per Representation Chart" width="100%"/>
 </div>
 
 | Rep ID | Representation Family | Mathematical Formulation | Payload Size | Edge Compute Cost | Cloud Head Model | Role & Design Objective |
 |:---:|:---|:---|:---:|:---:|:---|:---|
-| **R0** | **Raw Signal** | Unprocessed ADC samples | **8,190 B** | 0.00 ms | Reference `f_raw` | Ground-truth reference ceiling |
-| **R1** | **Lossless Codec** | First-order delta + zstandard | **~3,000 B** | 0.31 ms | Decompress $\to f_{\text{raw}}$ | Bit-exact preservation baseline |
-| **R2a** | **Bounded Wavelet (1%)** | Daubechies `db4` L5, $\epsilon \leq 1\%$ $L_2$ | **~1,800 B** | 1.12 ms | Reconstruct $\to f_{\text{raw}}$ | High-fidelity lossy compression |
-| **R2b** | **Bounded Wavelet (5%)** | Daubechies `db4` L5, $\epsilon \leq 5\%$ $L_2$ | **~900 B** | 0.89 ms | Reconstruct $\to f_{\text{raw}}$ | Aggressive lossy compression |
-| **R3** | **Spectral Envelope** | Hilbert envelope + band energy | **128 B** | 0.42 ms | LightGBM / MLP | Classical vibration diagnostics |
-| **R4** | **Summary Statistics** | 10 time moments + spectral entropy | **24 B** | 0.18 ms | LightGBM / MLP | Ultra-low-overhead heuristic |
-| **R5** | **Task-Agnostic AE** | 1D-CNN Convolutional Autoencoder | **32 B** | 0.84 ms (ONNX) | Distilled MLP Head | Generic unsupervised compression |
-| **R6** | **Supervised Bottleneck** | `f_raw` frontend + learned projection | **16 B** | 0.41 ms (ONNX) | Linear / MLP Head | Task-aware neural bottleneck ★ |
-| **R7** | **Discrete Vector Quant** | VQ-VAE discrete codebook indices | **16 B** | 0.65 ms (ONNX) | Codebook Lookup + MLP | Quantized discrete representation |
+| **R0** | **Raw Signal** | Unprocessed ADC samples | **8,192 B** | **0.021 ms** | Reference `f_raw` | E1 profile mean payload / encoding time |
+| **R1** | **Lossless Codec** | First-order delta + zstandard | **5,445.75 B** | **0.133 ms** | Reconstruct $\to f_{\text{raw}}$ | E1 profile mean payload / encoding time |
+| **R2a** | **Bounded Wavelet (1%)** | Daubechies `db4` L5 | **4,209.74 B** | **0.431 ms** | Reconstruct $\to f_{\text{raw}}$ | E1 profile mean payload / encoding time |
+| **R2b** | **Bounded Wavelet (5%)** | Daubechies `db4` L5 | **2,200.95 B** | **0.450 ms** | Reconstruct $\to f_{\text{raw}}$ | E1 profile mean payload / encoding time |
+| **R3** | **Spectral Envelope** | Hilbert envelope + band energy | **128 B** | **0.326 ms** | Profiled E1 head | E1 profile mean payload / encoding time |
+| **R4** | **Summary Statistics** | Time moments + spectral entropy | **24 B** | **0.208 ms** | Profiled E1 head | E1 profile mean payload / encoding time |
+| **R5** | **Task-Agnostic AE** | 1D-CNN Convolutional Autoencoder | **32 B** | **0.243 ms** | Profiled E1 head | E1 profile mean payload / encoding time |
+| **R6** | **Supervised Bottleneck** | `f_raw` frontend + learned projection | **16 B** | **0.359 ms** | Profiled E1 head | E1 profile mean payload / encoding time |
+| **R7** | **Discrete Vector Quant** | VQ-VAE discrete codebook indices | **16 B** | **0.237 ms** | Profiled E1 head | E1 profile mean payload / encoding time |
 
-*★ Note: R6 (16 Bytes) achieves 99.8% network compression relative to raw, matching the cloud reference decision in over 99.3% of test windows.*
+These values are the generated `experiments/e1/profile_table.csv` measurements for the Paderborn E1 configuration (15 folds). They are payload bytes, not wire bytes; the frame adds 28 bytes. The implementation registers 13 representations, while E1 contains measured profile rows for 9. The earlier approximate byte and timing figures have been removed because they did not match this artifact. No profile should be assumed to transfer to another dataset.
 
 ---
 
@@ -274,40 +272,27 @@ The codebase enforces package isolation through `import-linter`. Any attempt to 
 Validation adheres to a strict **leave-physical-units-out protocol**. Windows from the same physical machine or participant are never mixed across training, calibration, and testing sets.
 
 <div align="center">
-  <img src="assets/charts/dataset-results.svg" alt="Experimental Results Across 4 Sensor Domains" width="100%"/>
 </div>
 
-### Multi-Domain Benchmark Summary ($\alpha = 0.05$)
+### Dataset evidence and statistical interpretation
 
-| Dataset | Modality & Physical Unit | Classes | Partitioning Protocol | Reference Macro-F1 ($f_{\text{raw}}$) | Cascade Disagreement Risk | Folds Satisfying Risk Bound | Empirical Status |
-|:---|:---|:---:|:---|:---:|:---:|:---:|:---:|
-| **Paderborn PU** | 64 kHz Vibration (29 Bearings) | 3 | Leave-Bearings-Out (15 Folds) | **0.604** | **1.9%** | **15 / 15** | Primary Benchmark ✅ |
-| **UCI HAR** | 50 Hz Triaxial Accel (30 Subjects) | 6 | Leave-Users-Out (5 Folds) | **0.779** | **2.5%** | **5 / 5** | Cross-Modality ✅ |
-| **Sleep-EDF** | 100 Hz EEG Fpz-Cz (78 Subjects) | 5 | Leave-Subjects-Out (5 Folds) | **0.671** | **2.3%** | **4 / 5** | Biosignal Transfer ✅ |
-| **PTB-XL** | 500 Hz Diagnostic ECG (10,266 Pts) | 5 | Leave-Patients-Out (5 Folds) | **0.670** | **2.4%** | **5 / 5** | High-Scale Transfer ✅ |
+The previous multi-domain table and hypothesis verdict table in this section combined values that are not supported by the checked-in result sources. Do not quote those rows. `docs/research/results.md` is a generated Paderborn report snapshot (164 root-registry runs), and the preregistered Holm decision rule marks the documented hypotheses as not supported in this snapshot. Transfer experiment reports are separate artifacts and do not replace those Paderborn findings.
 
-> **Key Observation:** Across all tested datasets, the Cascade safe set consistently holds empirical disagreement risk between **1.9% and 2.5%**, well below the conservative statistical risk budget ($\alpha = 0.05$).
+The dataset overview below distinguishes configuration from processing and evaluation. Registry rows can exist without the processed WindowSet NPZ files being present in this checkout.
 
-<details>
-<summary>📋 <b>View Pre-Registered Research Hypotheses Audit (Paderborn PU)</b></summary>
-<br/>
+| Dataset | Role | Registry rows in the matching workspace(s) | Configured processed NPZ |
+|:---|:---|---:|:---|
+| Paderborn PU | Primary benchmark | 164 (root registry) | Not present |
+| HAR | Transfer / sanity check | 28 | Not present |
+| HUST | Transfer bearing | 11 | Not present |
+| Sleep-EDF | Transfer EEG | 42 | Not present |
+| PTB-XL | Transfer ECG | 8 | Not present |
+| HMC | Additional sleep-staging dataset | 0 | Not present |
+| Icentia11k | Additional ECG dataset | 29 | Not present |
+| UORED | Transfer bearing | 8 | Not present |
+| Speech Commands | Additional configured transfer dataset | 59 across configured workspaces | Not present |
 
-The following hypotheses were formally frozen on **10 Oct 2026** prior to benchmark runs. In compliance with research integrity rules, failed hypotheses remain documented:
-
-| ID | Hypothesis Statement | Pre-Registered Metric Threshold | Observed Result | Status |
-|:---:|:---|:---|:---:|:---:|
-| **H1** | Diversity: Oracle utilizes multiple representations | $\geq 3$ representations in $\geq 10\%$ cells | R6 chosen in 99.5% of cells | ❌ Failed |
-| **H2a** | Certificate: Held-out safe-set risk controlled in expectation | Mean risk $\leq \alpha$ for $\alpha \in \{0.02, 0.05, 0.10\}$ | Mean risk 0.039 at $\alpha=0.05$ | ✅ **Supported** |
-| **H2b** | PAC Bound: LTT single-threshold holds in $\geq 90\%$ folds | Fold coverage $\geq 90\%$ | 12 / 15 folds (80%) | ❌ Failed |
-| **H3** | Adaptation: Kai beats best-single baseline cost by $\geq 20\%$ | Cost reduction $\geq 20\%$ vs B4 | Kai costs 3.1× more (queue holds) | ❌ Failed |
-| **H4** | Encode Cost: Accounting for edge compute shifts optimal selection | $\geq 15\%$ cell choices shift under load | Shift in 0.2% of cells | ❌ Failed |
-| **H5** | Heterogeneity: Mixed menu beats single-family controllers | Cost reduction $\geq 10\%$ vs single family | +5.8% on PU; **+21.0% on Sleep-EDF** | ⚠️ Partial |
-| **H6** | Regime Theory: Closed-form break-even matches measurements | Predicted bandwidth matches within $\pm 20\%$ | Empirical noise exceeded limits | ❌ Failed |
-| **H7** | Sim-to-Real: Simulator matches real socket runtime | p50 latency gap $\leq 10\%$, agreement $\geq 85\%$ | Gap **4.2%** (loopback), **1.0%** (Docker) | ✅ **Supported** |
-
-*Scientific Takeaway on H3 & H1:* The task-aware bottleneck (R6, 16 Bytes) is so overwhelmingly effective that the oracle selects it in 99.5% of operational scenarios. When the safe set rejects R6, the next certified options are kilobyte-sized wavelets; on constrained links, Kai defers transmission to protect fidelity, incurring delay penalties that static baselines ignore.
-
-</details>
+`pu16k.yaml` shares dataset ID `pu-v1`; it describes a Paderborn window-size study and is not counted as another dataset. The 355 rows shown by the dashboard comprise 164 in `experiments/registry.parquet` and 191 across separate `transfer/*/experiments/registry.parquet` workspaces. The research report's 164 is the root Paderborn snapshot, not a count of all transfer registries. See each result source and artifact provenance before interpreting a metric.
 
 ---
 
@@ -532,3 +517,50 @@ uv run --no-sync kai edge artifacts/bundles/latest_bundle/ data/processed/replay
 [Report Bug](https://github.com/PRATHVI9607/RepRoute/issues) • [Request Feature](https://github.com/PRATHVI9607/RepRoute/issues) • [Read PRD](PRD.md)
 
 </div>
+
+## Research Dashboard (Read-only)
+
+The `backend/` and `frontend/` directories add a read-only research dashboard to this repository. FastAPI reads repository registries, experiment summaries, profile CSV files, selected Parquet results and dataset configuration. The React + TypeScript + Vite client calls that API; it does not generate research metrics or replace the research algorithms.
+
+### Run locally
+
+Start the API in one terminal (Python 3.12 recommended):
+
+```powershell
+cd backend
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+$env:REPROUTE_REPO_ROOT = (Resolve-Path ..).Path
+# Set KAI_WORK only when experiment outputs live outside this repository.
+uvicorn app.main:app --reload --port 8000
+```
+
+Start the frontend in another terminal:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`. The API base defaults to `http://localhost:8000/api`; set `VITE_API_BASE_URL` before starting Vite to use another API URL. API documentation is served at `http://localhost:8000/docs`.
+
+### Dashboard routes
+
+The dashboard routes cover the research overview, datasets and models, 64 ms window analysis, representation profiles, certification, selection costs, network/system evaluation, experiments and hypotheses, decision inspection, and research artifacts. Global search opens with Ctrl+K (or ⌘K) and queries live API results for datasets, experiments, run IDs, representations, policies, artifacts, and hypotheses. Experiment comparison reports compatibility fields and numeric differences. Decision Inspector stays unavailable unless a validated per-window decision log is present.
+
+### Data and metric provenance
+
+The dashboards read the registered representation menu and E1 profile CSV, E2 summary and fold-level results Parquet, E3 policy aggregates, E7/E7d runtime summaries, experiment registries and the documented hypothesis/results files. Metric definitions and units are mapped in [PHASE_2_METRICS.md](PHASE_2_METRICS.md). E1 contains 9 profile rows for 13 registered menu entries. E1 profile values are Paderborn-specific and do not transfer to another dataset. E3 policy `bytes` are wire bytes including the source frame overhead; representation profile `size_mean_bytes` remains payload-only. Energy fields are modelled estimates. E2 does not contain conditional certified risk or certified coverage, so those values remain unavailable. Experiment file presence and modification time are not scientific validation.
+
+### Known limitations
+
+- Browser-to-live-API integration requires the Python backend dependencies and any external `KAI_WORK` artifacts used by the research setup.
+- The repository contains fold-level E2 safe-set metrics but no per-representation membership or per-window decision logs; those analyses remain unavailable.
+- Dataset NPZ files can be external or absent, so dataset class distributions may not be populated in a checkout.
+- This checkout has nine configured dataset IDs, no readable configured processed WindowSet NPZ files, and eight dataset groups with evaluation registries. The PU 16k config shares `pu-v1` and is treated as a window-size variant, not another dataset.
+- The dashboard's current 355 registry rows comprise 164 root Paderborn rows plus 191 transfer rows from distinct workspaces. The generated `docs/research/results.md` header reports its 164-row Paderborn snapshot; it is not a transfer-inclusive total. Registry params are empty in this snapshot, so dataset labels can be resolved only from workspace provenance and run policy is shown as “Not recorded”.
+- E1 profile generation time is not recorded. The UI reports freshness as unknown instead of substituting artifact mtime.
+- Some figures and results are exploratory, stale, or invalidated as documented in `docs/research/results.md`; the dashboard preserves those source interpretations rather than elevating artifact presence into a validity claim.
+- From `backend/`, install test dependencies with `pip install -r requirements-dev.txt` and run `python -m pytest tests`. Frontend checks use `npm test` and `npm run build` from `frontend/`.

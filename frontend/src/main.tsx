@@ -1,0 +1,17 @@
+import React, { lazy, Suspense } from 'react'
+import ReactDOM from 'react-dom/client'
+import type { Root } from 'react-dom/client'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { AppShell } from './layouts/AppShell'
+import { ErrorBoundary } from './components/ErrorBoundary'
+import { Loading } from './components/State'
+import './styles.css'
+const Overview = lazy(() => import('./pages/Overview').then(module => ({ default: module.Overview })))
+const Section = lazy(() => import('./pages/Section').then(module => ({ default: module.Section })))
+const WindowAnalysis = lazy(() => import('./pages/WindowAnalysis').then(module => ({ default: module.WindowAnalysis })))
+const client = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: false } } })
+declare global { interface Window { __reprouteRoot?: Root } }
+function App() { return <ErrorBoundary><QueryClientProvider client={client}><BrowserRouter future={{v7_startTransition:true,v7_relativeSplatPath:true}}><Suspense fallback={<Loading/>}><Routes><Route element={<AppShell/>}><Route index element={<Overview/>}/><Route path="datasets" element={<Section section="datasets"/>}/><Route path="windows" element={<WindowAnalysis/>}/><Route path="representations" element={<Section section="representations"/>}/><Route path="certification" element={<Section section="certification"/>}/><Route path="selection" element={<Section section="selection"/>}/><Route path="network" element={<Section section="network"/>}/><Route path="experiments" element={<Section section="experiments"/>}/><Route path="decision" element={<Section section="decision"/>}/><Route path="artifacts" element={<Section section="artifacts"/>}/><Route path="*" element={<Overview/>}/></Route></Routes></Suspense></BrowserRouter></QueryClientProvider></ErrorBoundary> }
+window.__reprouteRoot ??= ReactDOM.createRoot(document.getElementById('root')!)
+window.__reprouteRoot.render(<React.StrictMode><App/></React.StrictMode>)

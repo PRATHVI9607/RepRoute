@@ -217,6 +217,14 @@ def edge(
     p_audit: float = 0.0,
     shape_bps: float | None = None,
     telemetry: Path = Path("experiments/edge_telemetry.msgpack"),
+    record_decision_trace: bool = False,
+    trace_run_id: str | None = None,
+    trace_dataset_id: str | None = None,
+    trace_experiment_id: str | None = None,
+    trace_fold: int | None = None,
+    trace_repeat: int | None = None,
+    trace_git_sha: str | None = None,
+    trace_config_hash: str | None = None,
 ) -> None:
     """Replay windows through the edge runtime against a running cloud.
 
@@ -227,6 +235,8 @@ def edge(
 
     from kai.edge.bundle import load_bundle
     from kai.edge.runtime import EdgeConfig, run_edge
+    from kai.contracts.decision_trace import TraceProvenance
+    from kai.bench.config import work
 
     with np.load(windows) as z:
         x, ids = z["x"][:n], z["window_id"][:n]
@@ -236,7 +246,25 @@ def edge(
         alpha=alpha, selector=selector, mission=b.mission, deadline_ms=deadline_ms,
         period_ms=period, p_audit=p_audit, shape_bps=shape_bps,
     )  # fmt: skip
-    records = asyncio.run(run_edge(b, edge_cfg, b.prices, b.energy, x, ids, host, port, telemetry))
+    trace_path = None
+    trace_provenance = None
+    if record_decision_trace:
+        if not trace_run_id:
+            raise typer.BadParameter("--trace-run-id is required with --record-decision-trace")
+        trace_path = work() / "decision-traces" / f"{trace_run_id}.jsonl"
+        trace_provenance = TraceProvenance(
+            run_id=trace_run_id, dataset_id=trace_dataset_id, experiment_id=trace_experiment_id,
+            fold=trace_fold, repeat=trace_repeat, seed=edge_cfg.seed, git_sha=trace_git_sha,
+            config_hash=trace_config_hash, bundle_id=b.manifest.bundle_id,
+        )
+    records = asyncio.run(run_edge(
+        b, edge_cfg, b.prices, b.energy, x, ids, host, port, telemetry,
+        decision_trace=trace_path, trace_provenance=trace_provenance,
+        retain_records=not record_decision_trace,
+    ))
+    if record_decision_trace:
+        typer.echo(f"{len(ids)} windows processed in trace-only mode; JSONL trace → {trace_path}")
+        return
     done = [r for r in records if "latency_ms" in r]
     typer.echo(f"{len(records)} windows, {len(done)} delivered, telemetry → {telemetry}")
 

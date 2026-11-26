@@ -1,0 +1,58 @@
+import type { ReactElement } from 'react'
+import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { ChartFrame, type GraphExplanation } from './ChartFrame'
+import { BAR_CATEGORY_GAP, BAR_GAP, CHART_MARGIN, CHART_TICK_STYLE, categoryBarSize } from './chartConfig'
+import { DataTable } from './DataTable'
+import type { SelectionResponse } from '../types/api'
+
+const fmt = (x: unknown, digits = 4) => typeof x === 'number' && Number.isFinite(x) ? x.toLocaleString(undefined, { maximumFractionDigits: digits }) : '—'
+const exploratoryPolicies = new Set(['kai_s1_cascade', 'kai_s1_v0_static', 'kai_s1_v0_group', 'kai_s1_v2'])
+const policyStatus = (name: unknown) => String(name) === 'oracle' ? 'Experimental upper bound; not deployable' : exploratoryPolicies.has(String(name)) ? 'Exploratory — not validated' : 'See source experiment documentation'
+export const classifyPolicyGroup = (name: unknown) => {
+  const value = String(name ?? '').toLowerCase()
+  return value === 'oracle' || value.includes('oracle') ? 'Oracle / upper bounds' : /^b\d/.test(value) ? 'Baselines' : ['kai_s1_v0', 'kai_s1_v1', 'kai_s2_v0'].includes(value) ? 'RepRoute policies' : 'Experimental variants'
+}
+
+function Chart({ title, data, explanation, chartHeight, children }: { title: string; data: Array<Record<string, unknown>>; explanation: GraphExplanation; chartHeight: number; children: ReactElement }) {
+  return <ChartFrame title={title} hasData={data.length > 0} explanation={explanation}><div className="chart" style={{ height: chartHeight }}><ResponsiveContainer width="100%" height="100%">{children}</ResponsiveContainer></div></ChartFrame>
+}
+const policyNames = (rows: Array<Record<string, unknown>>, selected: string[]) => selected.length ? rows.filter(row => selected.includes(String(row.policy))) : rows
+
+export function SelectionView({ data, policyGroup, selectedPolicies }: { data: SelectionResponse; policyGroup: string; selectedPolicies: string[] }) {
+  const groupRows = data.policies.filter(row => !policyGroup || classifyPolicyGroup(row.policy) === policyGroup)
+  const rows = policyNames(groupRows as Array<Record<string, unknown>>, selectedPolicies)
+  const chartHeight = Math.max(352, rows.length * 36 + 72)
+  const plotHeight = Math.max(220, chartHeight - 96)
+  const withPayload: Array<Record<string, unknown>> = rows.map(row => ({ ...row, payload_bytes: row.payload_bytes }))
+  const context = `${data.experiment}; values share the backend-selected experiment condition. Dataset and scenario are identified by the current filters.`
+  const explain = (what: string, valueAxis: string, series: GraphExplanation['series'], why: string, limitations: string): GraphExplanation => ({
+    what, xAxis: valueAxis, yAxis: 'Policy name (category)', series, why, limitations, context, data: rows,
+  })
+  const policyAxis = <YAxis type="category" dataKey="policy" width={136} tick={CHART_TICK_STYLE} label={{ value: 'Policy', angle: -90, position: 'insideLeft' }}/>
+  const numberAxis = (unit: string | undefined, label: string) => <XAxis type="number" domain={[0, 'auto']} unit={unit} tickFormatter={fmt} tick={CHART_TICK_STYLE} height={52} label={{ value: label, position: 'insideBottom', offset: -28 }}/>
+  const commonGrid = <CartesianGrid strokeDasharray="3 3" horizontal={false}/>
+  const baseBars = { margin: CHART_MARGIN, barGap: BAR_GAP, barCategoryGap: BAR_CATEGORY_GAP }
+  return <>
+    <div className="notice"><div><b>One experiment condition at a time</b><span>Rows share the selected experiment, dataset and scenario. Cost uses the experiment’s configured price units. Wire bytes include the frame; payload bytes are exposed only when derivable from the recorded wire value and framing definition. Energy estimates are modelled. Oracle is an experimental upper bound, not a deployable policy.</span></div></div>
+    <div className="selection-group-list">{[...new Set(data.policies.map(row => classifyPolicyGroup(row.policy)))].map(name => <span className="badge neutral" key={name}>{name} · {data.policies.filter(row => classifyPolicyGroup(row.policy) === name).length}</span>)}</div>
+    {rows.some(row => String(row.policy).includes('oracle')) && <p className="metric-note">Oracle is an experimental upper bound, not a deployable policy. Known exploratory variants are labeled “Exploratory — not validated”; other policy status should be checked against the source research report.</p>}
+    <div className="chart-grid selection-chart-grid">
+      <Chart title="Total configured cost per fold" data={rows} chartHeight={chartHeight} explanation={explain('Recorded configured cost for each policy, aggregated per fold.', 'Configured cost units per fold', [{ key: 'cost_total_per_fold', label: 'Configured cost' }], 'Compares the system cost objective used by this experiment across policies.', 'The price units are experiment-defined; this descriptive chart does not establish causal policy effects.') }>
+        <BarChart data={rows} layout="vertical" {...baseBars}>{commonGrid}{numberAxis(undefined, 'Configured cost per fold (price units)')} {policyAxis}<Tooltip formatter={value => `${fmt(value)} price units/fold`}/><Bar dataKey="cost_total_per_fold" name="Configured cost per fold" fill="#0b766e" barSize={categoryBarSize(rows.length, 1, plotHeight)} maxBarSize={20}/></BarChart>
+      </Chart>
+      <Chart title="Payload and wire bytes per window" data={rows} chartHeight={chartHeight} explanation={explain('Shows raw representation payload and total transmitted wire bytes per window when both are recorded.', 'Bytes per window', [{ key: 'payload_bytes', label: 'Payload', unit: ' B' }, { key: 'bytes', label: 'Wire bytes', unit: ' B' }], 'Separates representation size from communication size so the framing contribution remains visible.', 'Payload values may be unavailable when they cannot be derived from recorded wire bytes and framing. These are experiment aggregates.') }>
+        <BarChart data={rows} layout="vertical" {...baseBars}>{commonGrid}{numberAxis(' B', 'Bytes per window')} {policyAxis}<Tooltip formatter={value => `${fmt(value, 2)} B/window`}/><Legend verticalAlign="top" height={36}/><Bar dataKey="payload_bytes" name="Payload bytes" fill="#0b766e" barSize={categoryBarSize(rows.length, 2, plotHeight)} maxBarSize={20}/><Bar dataKey="bytes" name="Wire bytes" fill="#2869a6" barSize={categoryBarSize(rows.length, 2, plotHeight)} maxBarSize={20}/></BarChart>
+      </Chart>
+      <Chart title="Risk and deadline violation fractions" data={rows} chartHeight={chartHeight} explanation={explain('Compares recorded disagreement risk fields and SLO violation rate for each policy.', 'Recorded fraction', [{ key: 'risk_certified_joint', label: 'Certified joint disagreement' }, { key: 'risk_certified', label: 'Conditional certified disagreement' }, { key: 'slo_violation', label: 'SLO violation rate' }], 'Shows the safety and deadline outcomes alongside policy cost, while keeping joint and conditional risk definitions distinct.', 'Fractions are reported by the experiment. Risk definitions differ and must not be treated as interchangeable; this chart is not a certificate guarantee.') }>
+        <BarChart data={rows} layout="vertical" {...baseBars}>{commonGrid}{numberAxis(undefined, 'Risk / deadline violation rate (fraction)')} {policyAxis}<Tooltip formatter={value => `${fmt(value)} fraction`}/><Legend verticalAlign="top" height={36}/><Bar dataKey="risk_certified_joint" name="Certified joint disagreement" fill="#0b766e" barSize={categoryBarSize(rows.length, 3, plotHeight)} maxBarSize={20}/><Bar dataKey="risk_certified" name="Conditional certified disagreement" fill="#2869a6" barSize={categoryBarSize(rows.length, 3, plotHeight)} maxBarSize={20}/><Bar dataKey="slo_violation" name="SLO violation rate" fill="#a66b19" barSize={categoryBarSize(rows.length, 3, plotHeight)} maxBarSize={20}/></BarChart>
+      </Chart>
+      <Chart title="Certified, deferred and uncertified rates" data={rows} chartHeight={chartHeight} explanation={explain('Shows how recorded policy decisions are divided among certified, deferred and uncertified outcomes.', 'Recorded fraction', [{ key: 'rate_certified', label: 'Certified rate' }, { key: 'rate_deferred', label: 'Deferred rate' }, { key: 'rate_uncertified', label: 'Uncertified rate' }], 'The decision mix helps interpret how frequently the policy can make a certified representation choice.', 'Rates are shown as reported by this experiment and may not be available for every policy.') }>
+        <BarChart data={rows} layout="vertical" {...baseBars}>{commonGrid}{numberAxis(undefined, 'Decision rate (fraction)')} {policyAxis}<Tooltip formatter={value => `${fmt(value)} fraction`}/><Legend verticalAlign="top" height={36}/><Bar dataKey="rate_certified" name="Certified rate" fill="#0b766e" barSize={categoryBarSize(rows.length, 3, plotHeight)} maxBarSize={20}/><Bar dataKey="rate_deferred" name="Deferred rate" fill="#a66b19" barSize={categoryBarSize(rows.length, 3, plotHeight)} maxBarSize={20}/><Bar dataKey="rate_uncertified" name="Uncertified rate" fill="#9c5b49" barSize={categoryBarSize(rows.length, 3, plotHeight)} maxBarSize={20}/></BarChart>
+      </Chart>
+      <Chart title="End-to-end latency by policy" data={rows} chartHeight={chartHeight} explanation={explain('Compares recorded median and 95th-percentile end-to-end latency for each policy.', 'Latency (ms)', [{ key: 'latency_p50_ms', label: 'P50 latency', unit: ' ms' }, { key: 'latency_p95_ms', label: 'P95 latency', unit: ' ms' }], 'Latency complements byte and cost comparisons when evaluating the edge-to-cloud path.', 'The values inherit the selected experiment’s measurement or simulation classification and conditions.') }>
+        <BarChart data={rows} layout="vertical" {...baseBars}>{commonGrid}{numberAxis(' ms', 'Latency (ms)')} {policyAxis}<Tooltip formatter={value => `${fmt(value, 2)} ms`}/><Legend verticalAlign="top" height={36}/><Bar dataKey="latency_p50_ms" name="P50 latency" fill="#0b766e" barSize={categoryBarSize(rows.length, 2, plotHeight)} maxBarSize={20}/><Bar dataKey="latency_p95_ms" name="P95 latency" fill="#2869a6" barSize={categoryBarSize(rows.length, 2, plotHeight)} maxBarSize={20}/></BarChart>
+      </Chart>
+    </div>
+    <section className="panel"><h2>Exact recorded policy values</h2><DataTable rows={withPayload} rowKey={(row, index) => String(row.policy ?? index)} columns={[{key:'policy',label:'Policy'},{key:'group',label:'Group',render:r=>classifyPolicyGroup(r.policy)},{key:'research_status',label:'Research status',render:r=>policyStatus(r.policy)},{key:'cost_total_per_fold',label:'Cost/fold',render:r=>fmt(r.cost_total_per_fold)},{key:'payload_bytes',label:'Payload B',render:r=>fmt(r.payload_bytes,2)},{key:'bytes',label:'Wire B',render:r=>fmt(r.bytes,2)},{key:'framing_overhead_bytes',label:'Frame B',render:r=>fmt(r.framing_overhead_bytes,0)},{key:'slo_violation',label:'SLO violation',render:r=>fmt(r.slo_violation)},{key:'rate_certified',label:'Certified rate',render:r=>fmt(r.rate_certified)},{key:'rate_deferred',label:'Deferred rate',render:r=>fmt(r.rate_deferred)},{key:'rate_uncertified',label:'Uncertified rate',render:r=>fmt(r.rate_uncertified)},{key:'risk_certified_joint',label:'Certified joint disagreement',render:r=>fmt(r.risk_certified_joint)},{key:'risk_certified',label:'Conditional certified disagreement',render:r=>fmt(r.risk_certified)},{key:'latency_p50_ms',label:'P50 ms',render:r=>fmt(r.latency_p50_ms,2)},{key:'latency_p95_ms',label:'P95 ms',render:r=>fmt(r.latency_p95_ms,2)},{key:'energy_j',label:'Modelled energy J',render:r=>fmt(r.energy_j)}]}/></section>
+  </>
+}
