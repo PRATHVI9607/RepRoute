@@ -15,6 +15,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.patches import Patch
 
 from kai.bench.config import work
 from kai.contracts.schemas import EnergyModel, Prices, RepProfile
@@ -185,9 +186,9 @@ def fig_costs() -> Path:
     ax.barh(rel.index, rel.to_numpy(), height=0.62, color=[palette[_group(p)] for p in rel.index])
     for y, v in enumerate(rel.to_numpy()):
         ax.text(v, y, f" {v:.2f}×", va="center", color=INK)
-    for g in range(3):
-        ax.barh([], [], color=palette[g], label=names[g])
-    ax.legend(loc="lower right")
+    # empty barh() gives a legend swatch with the default colour, so build the patches directly
+    handles = [Patch(color=palette[g], label=names[g]) for g in range(3)]
+    ax.legend(handles=handles, loc="lower right")
     ax.set_xscale("log")
     ax.set_xlabel("total cost over the grid, relative to the oracle (log)")
     ax.set_title("Total cost over the grid (risk not matched: baselines carry no certificate)")
