@@ -482,6 +482,16 @@ def resolve_verdicts(text: str, adj: dict[str, tuple[float, bool]]) -> str:
     return text
 
 
+def parity_flips() -> list[tuple[str, float]]:
+    """Folds whose GPU f_raw (w2v) argmax differs from its ONNX export on some probe windows."""
+    out = []
+    for path in sorted((work() / "artifacts" / "folds").glob("*/*/metrics.json")):
+        k = json.loads(path.read_text()).get("f_raw_onnx_argmax_flips_of_32", 0.0)
+        if k:
+            out.append((f"{path.parent.parent.name}/{path.parent.name}", float(k)))
+    return out
+
+
 def seed_variance() -> pd.DataFrame | None:
     """Disagreement per representation across training seeds of repeat 0, if several were trained."""
     rows = []
@@ -585,6 +595,14 @@ def main(out: Path = OUT, dataset: str = "Paderborn", dataset_id: str = "") -> N
             "> **Stale:** "
             + ", ".join(f"`{n}`" for n in old)
             + " predate E1, so they ran on earlier folds. Rerun them before quoting their numbers.",
+            "",
+        ]
+    if flips := parity_flips():
+        lines += [
+            "> **f_raw parity:** "
+            + ", ".join(f"`{n}` ({k:g}/32)" for n, k in flips)
+            + " — torch (GPU) and the served ONNX export disagree on the argmax of some probe "
+            "windows, so the certified decisions are not exactly the cloud's there.",
             "",
         ]
     pvalues: dict[str, float] = {}

@@ -462,6 +462,8 @@ def run_fold(  # noqa: PLR0915 - one linear recipe; splitting it would hide the 
             ).sum()
         )
         f_raw_rec["onnx_argmax_flips_of_32"] = float(flips)
+        if flips:  # not gated (user decision 2026-11-29): flagged here and in scripts/report.py
+            stage(f"WARNING f_raw torch/ONNX argmax differ on {flips}/32 probe windows")
 
     def raw_decision(x_float: np.ndarray) -> np.ndarray:
         if on_gpu:  # parity-checked against the ONNX export (flips recorded in the metrics)

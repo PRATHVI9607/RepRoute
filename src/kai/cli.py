@@ -233,10 +233,10 @@ def edge(
     """
     import numpy as np
 
+    from kai.bench.config import work
+    from kai.contracts.decision_trace import TraceProvenance
     from kai.edge.bundle import load_bundle
     from kai.edge.runtime import EdgeConfig, run_edge
-    from kai.contracts.decision_trace import TraceProvenance
-    from kai.bench.config import work
 
     with np.load(windows) as z:
         x, ids = z["x"][:n], z["window_id"][:n]
@@ -253,15 +253,32 @@ def edge(
             raise typer.BadParameter("--trace-run-id is required with --record-decision-trace")
         trace_path = work() / "decision-traces" / f"{trace_run_id}.jsonl"
         trace_provenance = TraceProvenance(
-            run_id=trace_run_id, dataset_id=trace_dataset_id, experiment_id=trace_experiment_id,
-            fold=trace_fold, repeat=trace_repeat, seed=edge_cfg.seed, git_sha=trace_git_sha,
-            config_hash=trace_config_hash, bundle_id=b.manifest.bundle_id,
+            run_id=trace_run_id,
+            dataset_id=trace_dataset_id,
+            experiment_id=trace_experiment_id,
+            fold=trace_fold,
+            repeat=trace_repeat,
+            seed=edge_cfg.seed,
+            git_sha=trace_git_sha,
+            config_hash=trace_config_hash,
+            bundle_id=b.manifest.bundle_id,
         )
-    records = asyncio.run(run_edge(
-        b, edge_cfg, b.prices, b.energy, x, ids, host, port, telemetry,
-        decision_trace=trace_path, trace_provenance=trace_provenance,
-        retain_records=not record_decision_trace,
-    ))
+    records = asyncio.run(
+        run_edge(
+            b,
+            edge_cfg,
+            b.prices,
+            b.energy,
+            x,
+            ids,
+            host,
+            port,
+            telemetry,
+            decision_trace=trace_path,
+            trace_provenance=trace_provenance,
+            retain_records=not record_decision_trace,
+        )
+    )
     if record_decision_trace:
         typer.echo(f"{len(ids)} windows processed in trace-only mode; JSONL trace → {trace_path}")
         return

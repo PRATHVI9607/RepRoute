@@ -330,7 +330,9 @@ class Edge:
                     "load": state.load, "deadline_ms": state.deadline_ms,
                     "safe": safe.tolist(),
                     "probed": safe is not self._free,
-                    "predictor_scores": predictor_scores.tolist() if predictor_scores is not None else None,
+                    "predictor_scores": (
+                        predictor_scores.tolist() if predictor_scores is not None else None
+                    ),
                     "timestamp_utc": datetime.now(UTC).isoformat(),
                     "payload_bytes": None, "live_wire_bytes": None,
                 }  # fmt: skip
@@ -369,7 +371,9 @@ class Edge:
             return []
         return [self.records[w] for w in window_ids.tolist() if w in self.records]
 
-    def _decide(self, x: np.ndarray, state: State) -> tuple[Decision, np.ndarray, np.ndarray | None]:
+    def _decide(
+        self, x: np.ndarray, state: State
+    ) -> tuple[Decision, np.ndarray, np.ndarray | None]:
         """Select-then-encode. A cascade serves the window from its free set when it can, and
         only then pays for the probe and the predictor (ADR 0011)."""
         pre = getattr(self.selector, "select_without_scores", None)
@@ -390,7 +394,11 @@ class Edge:
             rec = self.records[wid]
             if not include_deferred and any(item[0] == wid for item in self._in_flight):
                 continue
-            if not include_deferred and rec.get("flag") == "deferred" and rec.get("rep_code", -1) < 0:
+            if (
+                not include_deferred
+                and rec.get("flag") == "deferred"
+                and rec.get("rep_code", -1) < 0
+            ):
                 continue
             self.trace_writer.write_window(self._trace_record(rec))
             self._trace_pending.remove(wid)
@@ -398,13 +406,16 @@ class Edge:
                 del self.records[wid]
 
     def _trace_record(self, rec: dict) -> dict:
+        assert self.trace_writer is not None
         reps = self.bundle.reps
         scores = rec.get("predictor_scores")
         safe = rec.get("safe") or []
         candidates = [
             {
                 "representation_id": rep.rep_id,
-                "predictor_score": float(scores[i]) if scores is not None and i < len(scores) and math.isfinite(float(scores[i])) else None,
+                "predictor_score": float(scores[i])
+                if scores is not None and i < len(scores) and math.isfinite(float(scores[i]))
+                else None,
                 "eligible": bool(safe[i]) if i < len(safe) else False,
             }
             for i, rep in enumerate(reps)
@@ -415,53 +426,82 @@ class Edge:
         )
         threshold = self.certifier.threshold
         if isinstance(threshold, np.ndarray):
-            threshold_value: float | list[float | None] | None = [float(v) if math.isfinite(float(v)) else None for v in threshold]
+            threshold_value: float | list[float | None] | None = [
+                float(v) if math.isfinite(float(v)) else None for v in threshold
+            ]
         else:
             threshold_value = float(threshold) if np.isfinite(threshold) else None
         transmission_status = (
-            "delivered" if "latency_ms" in rec else "error" if rec.get("cloud_error") else
-            "deferred" if rec.get("flag") == "deferred" else
-            "dropped" if rec.get("flag") == "dropped" else "not_sent"
+            "delivered"
+            if "latency_ms" in rec
+            else "error"
+            if rec.get("cloud_error")
+            else "deferred"
+            if rec.get("flag") == "deferred"
+            else "dropped"
+            if rec.get("flag") == "dropped"
+            else "not_sent"
         )
         provenance = self.trace_writer.provenance
         return {
-            "window_id": int(rec["window_id"]), "timestamp_utc": rec["timestamp_utc"],
-            "dataset_id": provenance.dataset_id, "experiment_id": provenance.experiment_id,
-            "fold": provenance.fold, "repeat": provenance.repeat, "seed": provenance.seed,
-            "git_sha": provenance.git_sha, "config_hash": provenance.config_hash,
-            "reference_prediction": None, "candidates": candidates,
+            "window_id": int(rec["window_id"]),
+            "timestamp_utc": rec["timestamp_utc"],
+            "dataset_id": provenance.dataset_id,
+            "experiment_id": provenance.experiment_id,
+            "fold": provenance.fold,
+            "repeat": provenance.repeat,
+            "seed": provenance.seed,
+            "git_sha": provenance.git_sha,
+            "config_hash": provenance.config_hash,
+            "reference_prediction": None,
+            "candidates": candidates,
             "certification": {
                 "variant": "cascade" if self.cfg.selector == "s1_cascade" else self.cfg.variant,
-                "alpha": self.cfg.alpha, "threshold": threshold_value,
-                "safe_representation_ids": [item["representation_id"] for item in candidates if item["eligible"]],
-                "outcome": rec.get("flag"), "status": "recorded",
+                "alpha": self.cfg.alpha,
+                "threshold": threshold_value,
+                "safe_representation_ids": [
+                    item["representation_id"] for item in candidates if item["eligible"]
+                ],
+                "outcome": rec.get("flag"),
+                "status": "recorded",
             },
             "cost_evaluation": {
-                "bandwidth_bps": rec.get("bandwidth_bps"), "rtt_ms": rec.get("rtt_ms"),
-                "backlog_bytes": rec.get("backlog_bytes"), "deadline_ms": rec.get("deadline_ms"),
-                "edge_load": rec.get("load"), "estimated_transmission_cost": None,
+                "bandwidth_bps": rec.get("bandwidth_bps"),
+                "rtt_ms": rec.get("rtt_ms"),
+                "backlog_bytes": rec.get("backlog_bytes"),
+                "deadline_ms": rec.get("deadline_ms"),
+                "edge_load": rec.get("load"),
+                "estimated_transmission_cost": None,
                 "unavailable_reason": "The selector does not expose its per-candidate cost vector.",
             },
             "selection": {
-                "policy": self.cfg.selector, "selected_representation_id": selected_rep,
-                "status": rec.get("flag"), "reason": None, "probed": bool(rec.get("probed")),
+                "policy": self.cfg.selector,
+                "selected_representation_id": selected_rep,
+                "status": rec.get("flag"),
+                "reason": None,
+                "probed": bool(rec.get("probed")),
                 "probe_rate": None,
             },
             "encoding": {
                 "payload_bytes": rec.get("payload_bytes"),
-                "frame_overhead_bytes": fr.OVERHEAD_BYTES if rec.get("payload_bytes") is not None else None,
+                "frame_overhead_bytes": fr.OVERHEAD_BYTES
+                if rec.get("payload_bytes") is not None
+                else None,
                 "edge_time_ms": rec.get("edge_ms"),
             },
             "transmission": {
-                "status": transmission_status, "wire_bytes": rec.get("live_wire_bytes"),
+                "status": transmission_status,
+                "wire_bytes": rec.get("live_wire_bytes"),
                 "total_wire_bytes_including_audit": rec.get("bytes"),
-                "pace_ms": rec.get("pace_ms"), "latency_ms": rec.get("latency_ms"),
+                "pace_ms": rec.get("pace_ms"),
+                "latency_ms": rec.get("latency_ms"),
                 "error": rec.get("cloud_error"),
             },
             "cloud": {
                 "frame_validation": "accepted" if "decision" in rec else "unavailable",
                 "decode_status": "decoded" if "decision" in rec else rec.get("cloud_error"),
-                "prediction": rec.get("decision"), "processing_ms": rec.get("cloud_ms"),
+                "prediction": rec.get("decision"),
+                "processing_ms": rec.get("cloud_ms"),
                 "measured_head_ms": rec.get("measured_cloud_head_ms"),
                 "reference_disagreement": rec.get("disagreed"),
                 "audit_status": "recorded" if "disagreed" in rec else "not audited or not returned",
@@ -525,10 +565,19 @@ async def run_edge(
             if attempt == 59:
                 raise
             await asyncio.sleep(0.5)
-    trace_writer = DecisionTraceWriter(decision_trace, trace_provenance) if decision_trace and trace_provenance else None
+    trace_writer = (
+        DecisionTraceWriter(decision_trace, trace_provenance)
+        if decision_trace and trace_provenance
+        else None
+    )
     edge = Edge(
-        bundle, cfg, selector or build_selector(bundle, cfg, prices, energy), reader, writer,
-        trace_writer=trace_writer, retain_records=retain_records,
+        bundle,
+        cfg,
+        selector or build_selector(bundle, cfg, prices, energy),
+        reader,
+        writer,
+        trace_writer=trace_writer,
+        retain_records=retain_records,
     )
     completed = False
     try:

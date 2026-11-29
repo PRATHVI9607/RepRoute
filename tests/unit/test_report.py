@@ -326,3 +326,14 @@ def test_everything_is_stale_when_e1_predates_the_folds(tmp_path, monkeypatch) -
     fold.write_text("{}")
     os.utime(fold, (400, 400))
     assert report.stale_summaries() == ["e1", "e3_kstar"]
+
+
+def test_parity_flips_lists_only_folds_with_flips(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("KAI_WORK", str(tmp_path))
+    for fold, flips in (("s0_r0f0", 0.0), ("s0_r0f1", 2.0)):
+        d = tmp_path / "artifacts" / "folds" / "x" / fold
+        d.mkdir(parents=True)
+        (d / "metrics.json").write_text(json.dumps({"f_raw_onnx_argmax_flips_of_32": flips}))
+    (tmp_path / "artifacts" / "folds" / "x" / "s0_r0f2").mkdir()
+    (tmp_path / "artifacts" / "folds" / "x" / "s0_r0f2" / "metrics.json").write_text("{}")
+    assert report.parity_flips() == [("x/s0_r0f1", 2.0)]

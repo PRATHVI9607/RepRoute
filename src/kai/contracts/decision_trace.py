@@ -66,12 +66,14 @@ class DecisionTraceWriter:
         self.path = path
         path.parent.mkdir(parents=True, exist_ok=True)
         self._stream = path.open("x", encoding="utf-8", newline="\n")
-        self._write({
-            "schema_version": 1,
-            "record_type": "manifest",
-            "created_utc": datetime.now(UTC).isoformat(),
-            "provenance": provenance.model_dump(mode="json"),
-        })
+        self._write(
+            {
+                "schema_version": 1,
+                "record_type": "manifest",
+                "created_utc": datetime.now(UTC).isoformat(),
+                "provenance": provenance.model_dump(mode="json"),
+            }
+        )
         self.provenance = provenance
         self._window_count = 0
         self._closed = False
@@ -88,7 +90,13 @@ class DecisionTraceWriter:
     def close(self, complete: bool = True) -> None:
         if self._closed:
             return
-        self._write({"schema_version": 1, "record_type": "footer", "complete": complete,
-            "window_count": self._window_count})
+        self._write(
+            {
+                "schema_version": 1,
+                "record_type": "footer",
+                "complete": complete,
+                "window_count": self._window_count,
+            }
+        )
         self._stream.close()
         self._closed = True

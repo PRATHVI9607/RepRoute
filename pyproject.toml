@@ -60,6 +60,8 @@ packages = ["src/kai"]
 line-length = 100
 target-version = "py312"
 src = ["src", "tests"]
+# the dashboard app is a separate project with its own requirements.txt and lint
+extend-exclude = ["backend", "frontend"]
 [tool.ruff.lint]
 select = ["E","F","I","UP","B","SIM","C4","PL","RUF","NPY","PERF","PT"]
 # RUF001-003: Greek letters are the project's maths notation (α, λ, ρ, φ), not typos
