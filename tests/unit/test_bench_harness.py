@@ -91,6 +91,7 @@ def test_run_cell_keeps_the_default_probe_interval_and_passes_the_seed(monkeypat
         sizes={},
         rep_ids=(),
         committee=(),
+        esc=None,
     )
     cell = ev.Cell("static", 1e6, 100.0, 0.5, 8, 0.05, p_audit=0.02)
     ev.run_cell(ctx, cell, "fidelity_first", "main", 10, seed=7)
