@@ -46,6 +46,7 @@ class Workload:
     phi: np.ndarray  # [n, P]
     d: np.ndarray  # [n, K] bool — never shown to a deployable selector
     payload_bytes: np.ndarray  # [n, K] actual encoded sizes
+    escalate: np.ndarray | None = None  # [n] bool: the cloud asks for raw once r* is delivered
 
     def __len__(self) -> int:
         return len(self.ghat)
@@ -63,6 +64,7 @@ class Result:
     audited: np.ndarray  # [n] bool
     audit_fed: np.ndarray  # [n] bool: the audit copy was delivered, so the edge heard back
     probed: np.ndarray  # [n] bool: False when a cascade served the window from its free set
+    escalated: np.ndarray | None = None  # [n] bool: r* was delivered and the cloud asked for raw
     offered_bytes: float = 0.0
     delivered_bytes: float = 0.0
     dropped_bytes: float = 0.0
@@ -87,6 +89,7 @@ class _Frame:
     enqueued_s: float = 0.0
     # audit copies: (rep audited, did it disagree with raw, was it certified); learnt on delivery
     audit: tuple[int, bool, bool] | None = None
+    escalation: bool = False  # the raw re-send of an escalated window (ADR 0030)
 
 
 def simulate(  # noqa: PLR0915 - three coupled processes sharing queue state: kept in one scope
@@ -113,7 +116,11 @@ def simulate(  # noqa: PLR0915 - three coupled processes sharing queue state: ke
         audited=np.zeros(n, bool),
         audit_fed=np.zeros(n, bool),
         probed=np.ones(n, bool),
+        escalated=np.zeros(n, bool),
     )
+    assert res.escalated is not None
+    escalated = res.escalated
+    esc_flag: dict[int, int] = {}  # flag the window keeps if its raw copy arrives in time
     arrived = np.zeros(n)
     cpu_queue: simpy.Store = simpy.Store(env)
     live: deque[_Frame] = deque()
@@ -177,6 +184,17 @@ def simulate(  # noqa: PLR0915 - three coupled processes sharing queue state: ke
         of the frame on the wire that the estimated rate has not carried away yet."""
         progress = min(in_flight, est.bps * (env.now - tx_start) / 8.0)
         return backlog + forwarding - progress
+
+    def escalate_window(i: int, rep: int):
+        # the cloud head answers, the edge hears one RTT later and re-sends the window as raw
+        yield env.timeout((scenario.rtt_ms + cloud_ms[rep]) / 1000.0)
+        # shortcut: the raw re-encode does not compete for the edge CPU model, upgrade if
+        # escalation rates get high enough to load the CPU
+        res.edge_ms[i] += audit_copy_ms
+        yield env.timeout(audit_copy_ms / 1000.0)
+        nonlocal backlog
+        backlog += raw_wire
+        enqueue(live, _Frame(i, raw_wire, True, escalation=True))
 
     def source():
         for i in range(n):
@@ -264,7 +282,7 @@ def simulate(  # noqa: PLR0915 - three coupled processes sharing queue state: ke
                 else:
                     res.flag[i] = FLAGS.index("dropped")
 
-    def link():
+    def link():  # noqa: PLR0912, PLR0915
         nonlocal \
             backlog, \
             deferred_bytes, \
@@ -308,6 +326,25 @@ def simulate(  # noqa: PLR0915 - three coupled processes sharing queue state: ke
                     observe(a_rep, a_disagreed)
             est.add(frame.nbytes * 8.0 / max(env.now - start, 1e-9))
             i = frame.window
+            if frame.escalation:
+                done = env.now + (scenario.rtt_ms / 2.0 + cloud_ms[0]) / 1000.0
+                res.latency_ms[i] = (done - arrived[i]) * 1000.0
+                res.late[i] = res.latency_ms[i] > scenario.deadline_ms
+                res.disagreed[i] = False  # f_raw decides: agrees with itself by definition
+                if not res.late[i]:
+                    res.flag[i] = esc_flag[i]
+                continue
+            if frame.live and work.escalate is not None and work.escalate[i] and res.rep[i] != 0:
+                # r* arrived and the cloud asks for raw: the r* decision no longer counts. Until
+                # the raw copy lands in time the window is an uncertified SLO event.
+                escalated[i] = True
+                esc_flag[i] = int(res.flag[i])
+                res.flag[i] = FLAGS.index("uncertified")
+                res.disagreed[i] = False
+                res.latency_ms[i] = np.nan
+                res.late[i] = True
+                env.process(escalate_window(i, int(res.rep[i])))
+                continue
             if frame.live or res.flag[i] == FLAGS.index("deferred"):
                 rep = res.rep[i] if frame.live else defer_rep  # store-and-forward: raw or r1
                 if not frame.live:
