@@ -685,9 +685,21 @@ def main(out: Path = OUT, dataset: str = "Paderborn", dataset_id: str = "") -> N
     if e["e2"]:
         s = e["e2"]
         res = pd.read_parquet(work() / "experiments" / "e2" / "results.parquet")
-        rows = []
+        rows, esc_rows = [], []
         for (alpha, variant), sub in res.groupby(["alpha", "variant"]):
             tag = f"{variant}/a{alpha:g}"
+            if variant in ("esc", "esc_group"):  # ADR 0030, exploratory keys
+                x = f"exploratory/{tag}"
+                esc_rows.append(
+                    {
+                        "α": alpha, "variant": variant, "risk (mean over folds)": s[f"{x}/risk_mean"],
+                        "risk (mean over test units)": s[f"{x}/risk_unit_mean"],
+                        "escalation rate": s[f"{x}/esc_rate_mean"],
+                        "uplink frame bytes / raw": s[f"{x}/uplink_frame_bytes_vs_raw"],
+                        "folds within α (descriptive)": f"{round(s[f'{x}/folds_within_alpha'] * len(sub))}/{len(sub)}",
+                    }
+                )  # fmt: skip
+                continue
             rows.append(
                 {
                     "α": alpha, "variant": variant, "risk (mean over folds)": s[f"{tag}/risk_mean"],
@@ -783,6 +795,15 @@ def main(out: Path = OUT, dataset: str = "Paderborn", dataset_id: str = "") -> N
             table(pd.DataFrame(rows)),
             "",
         ]
+        if esc_rows:
+            lines += [
+                "- Exploratory (ADR 0030), not part of H2: escalation to raw on the cloud head's margin. "
+                "`esc_group` is bounded under exchangeable units, in expectation; `esc` has V0's status. "
+                "Frame bytes count both frames of an escalated window.",
+                "",
+                table(pd.DataFrame(esc_rows)),
+                "",
+            ]
 
     if e["e3"]:
         s = e["e3"]
