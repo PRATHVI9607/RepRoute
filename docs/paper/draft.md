@@ -148,10 +148,10 @@ Building such a menu for machines the model has not seen is the open problem.
 ## Open items before submission
 
 - Every hypothesis verdict re-read against the final report.
-- The decision on whether the edge may run the reference model's front-end (worksplit.md) — it
+- The decision on whether the edge may run the reference model's front-end (docs/worksplit.md) — it
   changes the framing of 7.1–7.3.
 - A human check of Proposition 1.
 - The novelty sweep repeated at T−14 and T−2 days.
 - SHHS (access to be requested on 2026-11-02): enough units for group CRC, and the first unseen test of the
   exploratory fixes agreed on 2026-11-01 (lossless fallback, static fallback, noise-aware H6
-  crossings, H2a non-inferiority; results in `updates.md` §7).
+  crossings, H2a non-inferiority; results in `docs/research/updates.md` §7).

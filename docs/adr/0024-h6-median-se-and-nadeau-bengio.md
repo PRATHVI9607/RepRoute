@@ -9,7 +9,7 @@ pre-registered verdict, metric or threshold.
 - ADR 0022 fix 3 counts a measured argmin change in E4 only when the latency gap exceeds
   `2·√(MAD_lo² + MAD_hi²)` at both grid points. No crossing survived on any dataset. That rule uses
   the per-window MAD, about 2.7× a two-standard-error rule on the difference of two medians, so it
-  is biased towards "tied" (updates.md §7). The handoff of 2026-11-09 lists a median-SE rule as the
+  is biased towards "tied" (docs/research/updates.md §7). The handoff of 2026-11-09 lists a median-SE rule as the
   next step.
 - Fold-level p-values are optimistic because folds share test units (repeats) and training units
   (always). The pre-registered test is a plain one-sided t-test over folds; this is kept.
@@ -35,7 +35,7 @@ pre-registered count and the ADR 0022 MAD rule, labelled exploratory. A finer ba
 
 The rule is applied to (a) the stored E4 measurements, by re-analysis, and (b) one E4
 re-measurement on a quiet CPU after the ADR 0023 reruns. The H6 verdict of record stays the
-pre-registered run (updates.md §7); neither (a) nor (b) replaces it.
+pre-registered run (docs/research/updates.md §7); neither (a) nor (b) replaces it.
 
 ### 2. Nadeau–Bengio corrected resampled t-test (sensitivity only)
 

@@ -105,7 +105,7 @@ The full suite was run on this laptop (12 CPUs, `intel_pstate`), following ADR 0
 
 ## 4. Speech Commands: full pipeline (the best candidate from the screening)
 
-Chosen because it has the most units (2 492 speakers) and is the only dataset where the screening's picker spread across three representations. The reference model was chosen by inner CV on fold r0f0's training speakers: the waveform CNN won with 0.892 macro-F1 (SpecNet 0.467, EnvNet 0.361; recorded in `experiments/model_search/speechcmd-v1.jsonl`). 5 leave-speakers-out folds, the same pre-registered hypotheses and thresholds. Report: [docs/research/results-speechcmd.md](docs/research/results-speechcmd.md). E6 needs a second operating condition, so it does not apply here; E7d needs Docker.
+Chosen because it has the most units (2 492 speakers) and is the only dataset where the screening's picker spread across three representations. The reference model was chosen by inner CV on fold r0f0's training speakers: the waveform CNN won with 0.892 macro-F1 (SpecNet 0.467, EnvNet 0.361; recorded in `experiments/model_search/speechcmd-v1.jsonl`). 5 leave-speakers-out folds, the same pre-registered hypotheses and thresholds. Report: [docs/research/results-speechcmd.md](results-speechcmd.md). E6 needs a second operating condition, so it does not apply here; E7d needs Docker.
 
 | Representation | Label macro-F1 | Disagreement with f_raw (test) |
 |---|---|---|
@@ -128,7 +128,7 @@ Chosen because it has the most units (2 492 speakers) and is the only dataset wh
 | H7: loopback sim-to-real | First run: p50 gap 99.5 %, agreement 70.7 %, partly a **bug** (the pacer stamped frames after the wait, so the rate estimate read ~10 Mbit/s everywhere). After both fixes (ADR 0013 addendum, ADR 0017): gap 17.3 % (need 10 %), agreement 84.0 % (need 85 %). Still fails, now narrowly |
 
 What it means:
-Every number above is from the rerun after the two bug fixes in §5, unless marked "first run". The verdicts did not change, except H4, which lost its threshold once the timings were honest. Rerun report: [docs/research/results-speechcmd.md](docs/research/results-speechcmd.md).
+Every number above is from the rerun after the two bug fixes in §5, unless marked "first run". The verdicts did not change, except H4, which lost its threshold once the timings were honest. Rerun report: [docs/research/results-speechcmd.md](results-speechcmd.md).
 
 - **The certificate result holds.** The static set and the cascade stay within α in every fold. The per-window certificate averages 0.052 at α = 0.05, essentially on α but 2 of 5 folds just above.
 - **Cost: Kai loses fairly here.** The best single representation sends windows whose decision disagrees with raw only 3.3 % of the time (under α) and is still cheaper (8.55e7 against 10.7e7) with fewer SLO violations (0.32 against 0.44). Kai loses because when the certificate rejects R6 for a window, the next certified option is near-lossless (several KB; raw is 32 KB), and those frames are late. The menu has nothing in between; ADR 0016 adds mid-size wavelets as an exploratory fix.
@@ -147,7 +147,7 @@ The pre-registered Speech Commands run was redone with both fixes (§4). Paderbo
 
 ### Exploratory menu: mid-size wavelets (ADR 0016) and a 64-byte R6
 
-Not pre-registered. The question: does Kai lose on cost because the menu has nothing between R6 and a several-KB wavelet? Same 5 folds and seeds, `kai folds --extra-wavelets --bottleneck-dim 64`, work dir `transfer/speechcmd_x`. Report: [docs/research/results-speechcmd-x.md](docs/research/results-speechcmd-x.md).
+Not pre-registered. The question: does Kai lose on cost because the menu has nothing between R6 and a several-KB wavelet? Same 5 folds and seeds, `kai folds --extra-wavelets --bottleneck-dim 64`, work dir `transfer/speechcmd_x`. Report: [docs/research/results-speechcmd-x.md](results-speechcmd-x.md).
 
 | Representation | Bytes | Disagreement with f_raw |
 |---|---|---|
@@ -203,7 +203,7 @@ A whole-codebase review found correctness, robustness and speed problems. All of
 
 The replication unit stays the fold, as pre-registered. Folds of different repeats share test bearings, so the fold-level p-values are optimistic; every report says so. Holm is applied within each report (8 hypotheses), not across the five datasets.
 
-Then everything was rerun in one queue on the pinned `performance` profile: HAR, Speech Commands, Speech Commands with log-mel (ADR 0018, exploratory), Sleep-EDF and Paderborn, then E7d in Docker on this laptop. Reports: [results.md](docs/research/results.md) (Paderborn), [results-har.md](docs/research/results-har.md), [results-speechcmd.md](docs/research/results-speechcmd.md), [results-speechcmd-logmel.md](docs/research/results-speechcmd-logmel.md), [results-sleepedf.md](docs/research/results-sleepedf.md).
+Then everything was rerun in one queue on the pinned `performance` profile: HAR, Speech Commands, Speech Commands with log-mel (ADR 0018, exploratory), Sleep-EDF and Paderborn, then E7d in Docker on this laptop. Reports: [results.md](results.md) (Paderborn), [results-har.md](results-har.md), [results-speechcmd.md](results-speechcmd.md), [results-speechcmd-logmel.md](results-speechcmd-logmel.md), [results-sleepedf.md](results-sleepedf.md).
 
 ### Reference models on unseen units
 

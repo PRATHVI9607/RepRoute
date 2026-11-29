@@ -103,7 +103,7 @@ The SHHS pre-registration is a new dated entry in `docs/research/hypotheses.md`,
 ## Consequences
 
 - H3 stays failed on every dataset; these results are exploratory and are labelled so in
-  `updates.md` and in the paper (dagger).
+  `docs/research/updates.md` and in the paper (dagger).
 - A confirmatory test is possible only on data not yet seen: SHHS (NSRR request pending). Before the
   SHHS data is downloaded, a dated addition to `docs/research/hypotheses.md` names one of the Kai
   variants of ADR 0025 and ADR 0026 and its test (see the addendum); the choice may use these exploratory results.

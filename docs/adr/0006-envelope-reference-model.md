@@ -107,7 +107,7 @@ Joining consecutive windows (study only; the system still uses N = 4096):
 
 A 256 ms window lifts the fault-order features to about 0.64; the geometry-free front-end chosen
 here does not benefit. Changing N changes the raw payload, the window period and every scenario, so
-it is left as a decision for the group (see `worksplit.md`), with these numbers as the evidence.
+it is left as a decision for the group (see `docs/worksplit.md`), with these numbers as the evidence.
 
 ## Decision
 

@@ -28,7 +28,7 @@ modelling errors explain it; neither was chosen by looking at which fix closes t
 ## Consequences
 
 - E1 and everything downstream are rerun on every dataset reported after this ADR. Results from
-  before it stay recorded (`updates.md` §4: H7 failed at 17.3 % / 84.0 %).
+  before it stay recorded (`docs/research/updates.md` §4: H7 failed at 17.3 % / 84.0 %).
 - Not changed: the edge-side stage sum (≈ 0.3 ms over the in-pipeline timing at one sensor) and
   the knife-edge at 256 kbit/s, where a raw frame takes 1 025.7 ms against a 1 024 ms period.
   If H7 still fails, it fails on those, and is reported as failed.

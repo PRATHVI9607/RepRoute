@@ -9,7 +9,7 @@ Date: 2026-11-01 · Status: accepted (exploratory) · Touches: `contracts/repres
 ## Context
 
 On Speech Commands, Kai costs about 25 % more than the best single representation (H3 fails,
-`updates.md` §4–5). The reason is structural: every payload small enough for a slow link
+`docs/research/updates.md` §4–5). The reason is structural: every payload small enough for a slow link
 disagrees with f_raw on 24–65 % of windows (r3–r7), so the certificate refuses it and the window
 waits. The mid-size wavelets of ADR 0016 did not help (r2c: 914 B, 17 % disagreement). A word is
 mostly its time-frequency envelope, which a coarse log-mel grid keeps in a few hundred bytes.

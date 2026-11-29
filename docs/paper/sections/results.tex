@@ -1,7 +1,7 @@
 % Every number here is copied from a generated report. Sources per block:
 %   Paderborn: docs/research/results.md        HAR: results-har.md
 %   Speech Commands: results-speechcmd.md      log-mel (exploratory): results-speechcmd-logmel.md
-%   Sleep-EDF: results-sleepedf.md             H6 verdicts of record: updates.md §7 (E4 table, "§6" column)
+%   Sleep-EDF: results-sleepedf.md             H6 verdicts of record: docs/research/updates.md §7 (E4 table, "§6" column)
 % Re-copy at submission time if any report is regenerated.
 \section{Results}
 \label{sec:results}
@@ -18,7 +18,7 @@ Table~\ref{tab:menu} shows the Paderborn menu. The waveform-preserving represent
 ones, only \rep{r6} follows $\fraw$ on unseen bearings (0.7\,\% disagreement at 16~B); the
 engineered features and the generic latents disagree on 38--48\,\% of windows. This is the
 construction effect of Section~\ref{sec:protocol}: \rep{r6} runs $\fraw$'s front-end.
-% src: updates.md §6 "Reference models on unseen units" (copied from the E1 tables)
+% src: docs/research/updates.md §6 "Reference models on unseen units" (copied from the E1 tables)
 Where \rep{r6} is a generic bottleneck, the closest compact representation is much further from
 the raw decision: \rep{r6} disagrees on 13.7\,\% of windows on HAR, 26.6\,\% on Speech Commands and
 22.9\,\% on Sleep-EDF. On Speech Commands the exploratory log-mel family\expl{} gives 146~B at
@@ -110,14 +110,14 @@ tested on the other half (20 halvings), V0's risk is within 0.004 of $\alpha$ on
 the premise holds by construction, the bound is tight. The deviations on test units are consistent
 with unit shift; with five folds they are also within sampling noise.
 
-% src: E2 "H2a non-inferiority" bullet of each report; updates.md §7, fix 4
+% src: E2 "H2a non-inferiority" bullet of each report; docs/research/updates.md §7, fix 4
 \paragraph{Non-inferiority\expl.} A one-sided test of mean V0 risk $< \alpha + 0.01$, with the
 margin fixed before it was computed and outside the Holm family, rejects on Paderborn (maximum $p$
 over $\alpha$ = 0.032) and Speech Commands (0.040), and does not reject on HAR (0.338) or Sleep-EDF
 (0.084). This is consistent with the bound; it is not stronger evidence for it, and the fold
 p-values are optimistic.
 
-% src: E2 tables; updates.md §6 "What it means" (29 of 30 folds)
+% src: E2 tables; docs/research/updates.md §6 "What it means" (29 of 30 folds)
 \paragraph{The cascade and the static set\expl.} The cascade's mean risk is below $\alpha$ at every
 level on every rerun dataset, 0.019--0.027 at $\alpha = 0.05$; descriptively, 29 of 30 folds over
 the four datasets are within $\alpha$ at $\alpha = 0.05$. The margin is the slack of the
@@ -169,7 +169,7 @@ choice in nearly every cell (on Paderborn \rep{r6}, 99.5\,\% of cells). On HAR, 
 cheaper than the best single representation, meeting H3(a), but its SLO reduction of 1.7\,\% misses
 H3(b). On Paderborn, Speech Commands and Sleep-EDF Kai costs more than B4.
 
-% src: results.md §E3 policy table and bandwidth breakdown; updates.md §6 "What it means"
+% src: results.md §E3 policy table and bandwidth breakdown; docs/research/updates.md §6 "What it means"
 \paragraph{Why.} On Paderborn (mean over $\alpha$ and cells), Kai V0 costs 3.1 times B4
 ($9.46\times10^7$ against $3.04\times10^7$ per fold), the cascade 2.0 times and the static set 1.4
 times. Kai holds back 28.6\,\% of windows: their safe set excludes \rep{r6}, the next certified
@@ -241,7 +241,7 @@ Sleep-EDF  & loopback & 6.1\,\%  & 100.0\,\% \\
 \end{tabular}
 \end{table}
 
-% src: updates.md §7 E4 table ("§6" column = verdict of record) and fix 3; results*.md §E4
+% src: docs/research/updates.md §7 E4 table ("§6" column = verdict of record) and fix 3; results*.md §E4
 \paragraph{H6: closed-form boundaries.} H6 fails on every dataset in its pre-registered run. The
 closed form predicts few boundaries, while the measured argmin changes many times among compact
 representations whose latencies differ by less than the measurement noise; on Paderborn 5 of 16
@@ -318,7 +318,7 @@ probe\expl{}, an attacker on \rep{r6} re-identifies a seen patient with accuracy
 
 \subsection{Summary of verdicts}
 
-% src: updates.md §6 "Hypothesis verdicts"; H6 per updates.md §7; Icentia: results-icentia.md
+% src: docs/research/updates.md §6 "Hypothesis verdicts"; H6 per docs/research/updates.md §7; Icentia: results-icentia.md
 \begin{table}[t]
 \centering
 \caption{Pre-registered verdicts. S = supported (threshold met and Holm rejects), M = threshold met

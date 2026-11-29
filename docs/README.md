@@ -17,6 +17,13 @@
 | [research/results-hust.md](research/results-hust.md) | the same experiments on the transfer dataset (HUST), generated |
 | [paper/draft.md](paper/draft.md) | the paper's argument and structure; every number points to the generated results |
 | [adr/](adr/) | why things are the way they are |
+| [explanation.md](explanation.md) | the whole project told as one story, start to finish |
+| [research/updates.md](research/updates.md) | dated log of reruns, fixes and verdicts of record (§4–§7 are cited by ADRs and the paper) |
+| [worksplit.md](worksplit.md) | the team's work split by role (October 2026) |
+| [presentation.md](presentation.md) | the presentation text (project pitch, SDG 9 framing) |
+| [REVIEW.md](REVIEW.md) | the review contract: invariants every code review checks |
+| [dashboard/](dashboard/) | progress notes and metric definitions for the research dashboards (`backend/`, `frontend/`) |
+| [screenshots/](screenshots/) | datasets, representations, selector output and real terminal captures |
 
 ## Decision records
 

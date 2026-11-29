@@ -2,8 +2,8 @@
 
 Status on 15 Oct 2026: three passes are done. The first built the pipeline end to end; the second
 replaced the reference model, re-ran every experiment and reviewed the certificate. Results are in
-[docs/research/results.md](docs/research/results.md). This file turns them into work, by role
-(roles A–E as in [PRD.md](PRD.md) §14).
+[docs/research/results.md](research/results.md). This file turns them into work, by role
+(roles A–E as in [PRD.md](../PRD.md) §14).
 
 ## Start here (everyone, first day)
 
@@ -13,10 +13,10 @@ make check                  # must be green before you change anything
 make mini-paper             # the whole pipeline on synthetic data, about 5 minutes
 ```
 
-Then read, in this order: [README.md](README.md) → [docs/research/results.md](docs/research/results.md)
-→ [docs/theory/limitations.md](docs/theory/limitations.md) →
-[ADR 0006](docs/adr/0006-envelope-reference-model.md) (the reference model and R6) →
-[ADR 0007](docs/adr/0007-certificate-review.md) (what the review of the certificate found).
+Then read, in this order: [README.md](../README.md) → [docs/research/results.md](research/results.md)
+→ [docs/theory/limitations.md](theory/limitations.md) →
+[ADR 0006](adr/0006-envelope-reference-model.md) (the reference model and R6) →
+[ADR 0007](adr/0007-certificate-review.md) (what the review of the certificate found).
 Nothing in this repository has been reviewed by a second person yet. Review as you read.
 
 ## Where things stand (15 Oct 2026)
@@ -60,7 +60,7 @@ flowchart LR
 |---|---|---|
 | P0 | Confirm the Paderborn licence and terms of use; record them in `README.md` | A sentence with a source replaces "states no licence" |
 | P0 | Set up the DVC remote and publish `data/processed/` so nobody else downloads 5 GB | `dvc pull` gives a teammate `pu.npz` |
-| P1 | Window length. The search measured it by joining windows ([ADR 0006](docs/adr/0006-envelope-reference-model.md)): 0.56 → 0.64 for fault-order features at N = 16 384, no gain for EnvNet's front-end. Build the real N = 16 384 dataset and scenario grid if the group decides to switch | `pu.npz` at the new N, scenarios re-scaled, E1 re-run |
+| P1 | Window length. The search measured it by joining windows ([ADR 0006](adr/0006-envelope-reference-model.md)): 0.56 → 0.64 for fault-order features at N = 16 384, no gain for EnvNet's front-end. Build the real N = 16 384 dataset and scenario grid if the group decides to switch | `pu.npz` at the new N, scenarios re-scaled, E1 re-run |
 | P1 | Rebuild with all 20 recordings per bearing (`scripts/prepare_pu.py --n-measurements 20`); only 5 are used now | New `pu.npz`, split manifests unchanged |
 | P1 | Choose the transfer dataset by the checklist in PRD §8.1 and write its loader | A `WindowSet` from a second dataset; cross-dataset experiment runs |
 | P2 | Redesign R3 so that engineered features can follow EnvNet (it disagrees in 36 % of windows): per-band envelope-spectrum ratios instead of band energies | R3 disagreement below 10 % in inner CV, codec-law tests green |
@@ -72,7 +72,7 @@ Code: `src/kai/data/`, `src/kai/reps/classical.py`, `scripts/prepare_pu.py`.
 
 | Priority | Task | Done when |
 |---|---|---|
-| **P0** | **Generic latents that follow the reference model.** A CNN bottleneck trained on 11–14 bearings disagrees with EnvNet in 46–49 % of windows on new bearings, with hard or soft targets and with relabelled augmentation (stage D of [model-search.md](docs/research/model-search.md)). Either find a recipe that works without the teacher's front-end, or show it cannot be done at this data size | R5 / R7 / generic R6 below 10 % disagreement in inner CV, or a negative result in an ADR |
+| **P0** | **Generic latents that follow the reference model.** A CNN bottleneck trained on 11–14 bearings disagrees with EnvNet in 46–49 % of windows on new bearings, with hard or soft targets and with relabelled augmentation (stage D of [model-search.md](research/model-search.md)). Either find a recipe that works without the teacher's front-end, or show it cannot be done at this data size | R5 / R7 / generic R6 below 10 % disagreement in inner CV, or a negative result in an ADR |
 | P0 | Push the reference model further, selecting only by inner CV on training bearings (`scripts/model_search.py`). Leads the search left open: the multi-label formulation with the three combined-damage bearings; a speed-aware model for the 900 rpm condition; more training bearings per fold | Mean test macro-F1 ≥ 0.65 and worst fold ≥ 0.50, recorded in a new ADR |
 | P1 | Train ≥ 5 seeds per fold (`kai folds --seed k`) | Seed variance reported next to fold variance |
 | P2 | JEPA (R8) go / no-go, time-boxed to one week | A decision in an ADR |
@@ -84,8 +84,8 @@ Code: `src/kai/tasks/` (`models.py`, `train.py`, `heads.py`, `pipeline.py`), `sr
 
 | Priority | Task | Done when |
 |---|---|---|
-| **P0** | Have a person other than the author check [docs/theory/proposition1.md](docs/theory/proposition1.md) line by line; the automated review's corrections are in it | Reviewer's name and date in the file |
-| P0 | Finish the review's open items ([ADR 0007](docs/adr/0007-certificate-review.md)): key the predictor cache on the `ptrain` bearings; stop `no_certificate` / `audit_aci` decisions carrying the `certified` flag; decide whether E3's V1 row is single-threshold or per-representation | Each closed with a test |
+| **P0** | Have a person other than the author check [docs/theory/proposition1.md](theory/proposition1.md) line by line; the automated review's corrections are in it | Reviewer's name and date in the file |
+| P0 | Finish the review's open items ([ADR 0007](adr/0007-certificate-review.md)): key the predictor cache on the `ptrain` bearings; stop `no_certificate` / `audit_aci` decisions carrying the `certified` flag; decide whether E3's V1 row is single-threshold or per-representation | Each closed with a test |
 | P0 | The certificate under bearing shift. V0 now misses by 0.0004 at α = 0.02 and 0.0015 at α = 0.05; a fold has five calibration bearings. Try calibration weighted by probe features, and report what a bearing-level certificate would need (≥ 19 calibration bearings at α = 0.05) | H2-style table for the new variant over ≥ 5 folds |
 | P1 | Cut the per-window overhead: a time-statistics-only probe, or scoring every k-th window with a lag-calibrated threshold. Measure with `kai exp e1` and `e8` | Overhead below the cheapest encoder |
 | P1 | The drift monitor fires on almost every test window without any condition shift: it detects that a bearing is new. Give it a per-machine reference | False-alarm rate below 5 % on L1 folds, detection kept on L2 |
@@ -97,7 +97,7 @@ Code: `src/kai/certify/`, `src/kai/select/`, `docs/theory/`.
 
 > Branch `edge` covers the laptop-side systems and emulation work only. Pi hardware, arm64 builds,
 > and Pi energy measurements are owned by a separate teammate. See
-> [docs/edge-work.md](docs/edge-work.md) for the branch scope, baseline, and command order.
+> [docs/edge-work.md](edge-work.md) for the branch scope, baseline, and command order.
 
 | Priority | Task | Done when |
 |---|---|---|
@@ -114,7 +114,7 @@ Code: `src/kai/edge/`, `src/kai/cloud/`, `src/kai/link/`, `src/kai/profile/`, `d
 
 | Priority | Task | Done when |
 |---|---|---|
-| **P0** | Re-word the novelty claims after the first sweep ([novelty-log.md](docs/research/novelty-log.md)): AdaEdge (ICDE 2024) already selects per segment among lossless and lossy codecs on the edge and scores by agreement with the model on raw data; what remains for C1 is the per-window certificate and the any-selector statement. Correct the description of Kalør & Ohtsuki in PRD §3.3 | Claims in the PRD and the paper outline match the log |
+| **P0** | Re-word the novelty claims after the first sweep ([novelty-log.md](research/novelty-log.md)): AdaEdge (ICDE 2024) already selects per segment among lossless and lossy codecs on the edge and scores by agreement with the model on raw data; what remains for C1 is the per-window certificate and the any-selector statement. Correct the description of Kalør & Ohtsuki in PRD §3.3 | Claims in the PRD and the paper outline match the log |
 | P0 | Turn CI on: push, enable branch protection, pin every action to a commit SHA, run `pre-commit autoupdate --freeze` | Green `ci` and `nightly` workflows |
 | P1 | Run the main comparison under the other three price presets (`kai exp e3 profile=battery_node`, …). H1 was tested only under byte pricing | H1 reported per preset |
 | P1 | After the decisions below: 20 repeats × 5 folds × 5 seeds, and the L2 folds. A fold takes about 10 minutes on a laptop GPU; do not run two fold trainings at once (LightGBM stalls) | Confidence intervals narrow enough for the Holm test to mean something |
@@ -137,14 +137,14 @@ Code: `src/kai/bench/`, `src/kai/analysis/`, `scripts/report.py`, `.github/`.
 
 ## Rules while you work
 
-- Hypotheses are frozen in [docs/research/hypotheses.md](docs/research/hypotheses.md). Changing a
+- Hypotheses are frozen in [docs/research/hypotheses.md](research/hypotheses.md). Changing a
   metric or a threshold needs an ADR dated **before** the result is seen. A failed hypothesis stays
   failed. A tested hypothesis is *supported* only if its threshold is met and the Holm test rejects.
 - Splits are by bearing. `scripts/check_no_l0_splits.py` fails the build on random-window splits.
-  Scores near 0.95 on this dataset come from such splits ([ADR 0006](docs/adr/0006-envelope-reference-model.md)).
+  Scores near 0.95 on this dataset come from such splits ([ADR 0006](adr/0006-envelope-reference-model.md)).
 - Models are selected by inner CV on training bearings only, and every candidate is recorded
-  (`scripts/model_search.py`, [model-search.md](docs/research/model-search.md)).
+  (`scripts/model_search.py`, [model-search.md](research/model-search.md)).
 - "Agreement with the raw model" is not "accuracy". Keep them apart in names, columns and plots.
 - `make check` green and a second reviewer before merging; two reviewers for `contracts/` and
-  `certify/`. Full rules: [CONTRIBUTING.md](CONTRIBUTING.md).
+  `certify/`. Full rules: [CONTRIBUTING.md](../CONTRIBUTING.md).
 - Every result in the paper comes from `make report`, never from a number typed by hand.
