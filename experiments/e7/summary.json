@@ -1,46 +1,47 @@
 {
  "backend": "loopback sockets, token-bucket pacing, same laptop as the DES (no Pi), 300 windows per rate",
- "max_p50_rel_gap": 0.11608284824241727,
+ "max_p50_rel_gap": 0.059808043918939006,
  "min_selection_agreement": 1.0,
  "n_rows_unmeasured": 0,
  "rows": [
   {
    "bandwidth_bps": 256000.0,
-   "p50_real_ms": 3.7840249964529,
-   "p50_sim_ms": 3.611789502990348,
-   "p50_rel_gap": 0.045516478782249944,
-   "p95_real_ms": 4.273736895443108,
-   "p95_sim_ms": 3.61178950299057,
+   "p50_real_ms": 3.0026144999685216,
+   "p50_sim_ms": 3.182194999854282,
+   "p50_rel_gap": 0.059808043918939006,
+   "p95_real_ms": 3.4546148987321517,
+   "p95_sim_ms": 3.18219499985517,
    "selection_agreement": 1.0,
    "delivered_real": 1.0,
    "bandwidth_estimate_real_bps": 256000.0
   },
   {
    "bandwidth_bps": 1000000.0,
-   "p50_real_ms": 2.7751044946201873,
-   "p50_sim_ms": 2.588789502990352,
-   "p50_rel_gap": 0.06713800939424996,
-   "p95_real_ms": 3.2642141014806256,
-   "p95_sim_ms": 2.588789502990574,
+   "p50_real_ms": 2.0781435007463425,
+   "p50_sim_ms": 2.159194999854286,
+   "p50_rel_gap": 0.03900187791595462,
+   "p95_real_ms": 2.580378551790751,
+   "p95_sim_ms": 2.159194999855174,
    "selection_agreement": 1.0,
    "delivered_real": 1.0,
    "bandwidth_estimate_real_bps": 1000000.0
   },
   {
    "bandwidth_bps": 5000000.0,
-   "p50_real_ms": 2.6101875027572996,
-   "p50_sim_ms": 2.30718950299047,
-   "p50_rel_gap": 0.11608284824241727,
-   "p95_real_ms": 3.0454203431484084,
-   "p95_sim_ms": 2.307189502991136,
+   "p50_real_ms": 1.8452744996605273,
+   "p50_sim_ms": 1.8775949998541819,
+   "p50_rel_gap": 0.017515280355091117,
+   "p95_real_ms": 2.2796854980836456,
+   "p95_sim_ms": 1.877594999854404,
    "selection_agreement": 1.0,
    "delivered_real": 1.0,
    "bandwidth_estimate_real_bps": 5000000.0
   }
  ],
- "bundle_id": "6ddc1844852d",
- "bundle_git_sha": "40d602a2bfd7c31b812e98c061ca9a079788502b",
- "profiles_sha256": "065739a047b4d0334112a80908eac3eb76e1d00fd6fb4eb002a6315f78965ee8",
+ "bundle_id": "59c471fc760e",
+ "bundle_git_sha": "3d151b6ad9c0cbb840ef2bc65d754a4a7c26d55d",
+ "profiles_sha256": "bfbe9e9912184f59ef3791e36ac2d6000261d49e6c8abf13bdf058881d6ad77f",
  "selector": "s1_greedy_safe",
- "H7_pass": false
+ "H7_pass": true,
+ "late_cap_factor": 10.0
 }
