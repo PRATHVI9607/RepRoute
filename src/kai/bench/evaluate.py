@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import zlib
 from collections.abc import Callable
@@ -39,6 +40,8 @@ from kai.select.cost import CostModel, Overheads, Profiles, State
 from kai.select.policies import CascadeSafe, GreedySafe, GreedyStatic, MpcSafe, Oracle, Static
 from kai.tasks.pipeline import Table, latent_features
 
+log = logging.getLogger(__name__)
+
 MEASURED_PREFIX = "ucc4g_"  # links named ucc4g_<mobility class> replay measured logs
 MEASURED_DIR = ROOT / "data/raw/traces/ucc4g"  # one set of traces for every dataset
 LEARNED = ("r0_raw", "r5_ae", "r6_bottleneck", "r7_vq")
@@ -50,6 +53,7 @@ DEC_POLICY = "kai_s1_v0_late_committee_dec"
 CLASSICAL = ("r0_raw", "r1_lossless", "r2a_wavelet", "r2b_wavelet", "r3_spectral", "r4_summary")
 CLASSICAL_POLICY = "kai_s1_v0_classical"  # ADR 0028 A: V0 on the classical codecs only
 EDGE_POLICY = "b14_edge_inference"
+ESC_POLICY = "kai_esc"  # ADR 0030 (exploratory): r* + escalate to raw on the cloud margin
 AGREEMENT_MIN = 0.999  # share of windows where a committee head's argmax must match the table
 SEL_POLICIES = ("kai_s1_v0_zsel", "kai_s1_v0_ab_zsel")  # C′: per-rep choice of ĝ or ĝ_z
 
@@ -133,6 +137,9 @@ class FoldCtx:
     model_edge: CostModel | None = None
     sizes: dict[str, int] = field(default_factory=dict)  # model_bytes of the fold
     lam_cls: dict[float, float] = field(default_factory=dict)  # per α: V0 on the CLASSICAL columns
+    # ADR 0030 (exploratory): per α (r*, λ̂) of the window-level "esc" variant; margins [n, K]
+    esc: dict[float, tuple[int, float]] | None = None
+    esc_margin: np.ndarray | None = None
 
     @property
     def latent_ghat_cal(self) -> tuple[np.ndarray, np.ndarray]:
@@ -149,6 +156,7 @@ class FoldCtx:
         n: int,
         partition: Partition = "test",
         scores: Literal["plain", "latent", "sel", "committee", "dec", "edge"] = "plain",
+        esc_alpha: float | None = None,
     ) -> Workload:
         t = self.scored.table
         idx = spread(np.flatnonzero(t.of(partition)), n)
@@ -164,7 +172,15 @@ class FoldCtx:
             d = self.d_dec[idx]
         if scores == "edge":
             payload[:, 0] = 1  # f_raw ran on the edge: its decision is sent
-        return Workload(ghat[idx], t.phi[idx], d, payload)
+        escalate = None
+        if (
+            esc_alpha is not None
+        ):  # kai_esc (ADR 0030): the cloud asks for raw below λ̂ on r*'s margin
+            assert self.esc is not None
+            assert self.esc_margin is not None
+            k, lam = self.esc[esc_alpha]
+            escalate = crc.escalate_mask(self.esc_margin[idx, k], lam)
+        return Workload(ghat[idx], t.phi[idx], d, payload, escalate=escalate)
 
 
 def spread(idx: np.ndarray, n: int) -> np.ndarray:
@@ -266,11 +282,23 @@ def load_fold(  # noqa: PLR0915
             model_dec = _with_raw_head(model_dec, gpu_ms)
         if model_sel is not None:
             model_sel = model_z if sel_is_z else model if sel_is_model else model_sel
+    esc = esc_margin = None
+    # exploratory (ADR 0030): cache only (filled by scripts/backfill_margins.py or E2), and a bad
+    # margin drops kai_esc instead of failing the pre-registered policies of this fold
+    try:
+        em = escalation_margins(fold_dir, scored.table, windows_path, compute=False)
+        if em is not None:
+            s0 = nominal_state(Cell("static", 1e6, 250.0, 0.0, 1, 0.05))  # as E2's escalation rows
+            cost = np.where(model.feasible(s0), model.cost(s0), np.inf)
+            picks = {a: escalation_pick(scored.table, em[0], a, cost) for a in alphas}
+            esc, esc_margin = {a: p for a, p in picks.items() if p is not None}, em[0]
+    except ValueError as err:
+        log.warning("kai_esc not offered for %s: %s", fold_dir.name, err)
     return FoldCtx(
         scored, model, lambdas, window_period_ms, static, cascade, group, m_cal,
         ghat_z, lam_z, model_z, ghat_sel, use_z, lam_sel, model_sel,
         ghat_d, lam_d, d_dec, lam_dec, model_d, model_dec, committee, model_edge,
-        model_bytes(fold_dir, predictor_kind), lam_cls,
+        model_bytes(fold_dir, predictor_kind), lam_cls, esc or None, esc_margin,
     )  # fmt: skip
 
 
@@ -548,7 +576,7 @@ def _margin_argmax(p: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 
 def escalation_margins(
-    fold_dir: Path, table: Table, windows_path: Path | None
+    fold_dir: Path, table: Table, windows_path: Path | None, compute: bool = True
 ) -> tuple[np.ndarray, np.ndarray] | None:
     """(margin [n, K] float64, argmax [n, K] int): the cloud head's softmax margin (top1 − top2 of
     `proba()`) and argmax per window and representation, from the heads that produced `table.yhat`.
@@ -559,6 +587,7 @@ def escalation_margins(
     head or proba are NaN / -1; so are the waveform reps of a fold whose f_raw is wav2vec2
     (decided by torch on the GPU, its ONNX export may flip argmaxes). None without a windows path.
     Cached in `margins_<tag>.npz`. Raises if an argmax differs from `table.yhat` (stale cache/key).
+    With `compute=False` a missing cache returns None: grid workers must not all backfill at once.
     """
     if windows_path is None:
         return None
@@ -566,6 +595,8 @@ def escalation_margins(
     if path.exists():
         with np.load(path) as z:
             margin, arg = z["margin"], z["argmax"]
+    elif not compute:
+        return None
     else:
         margin, arg = _compute_margins(fold_dir, table, windows_path)
     ok = np.isfinite(margin)
@@ -629,6 +660,44 @@ def _compute_margins(
     return margin, arg
 
 
+def _esc_candidates(table: Table, margin: np.ndarray, cost_nominal: np.ndarray) -> list[int]:
+    """Reps k ≥ 1 with finite margins on every ptrain row and finite nominal cost."""
+    pt = table.of("ptrain")
+    return [
+        k
+        for k in range(1, table.d.shape[1])
+        if np.isfinite(margin[pt, k]).all() and np.isfinite(cost_nominal[k])
+    ]
+
+
+def _esc_lambda(
+    table: Table, margin: np.ndarray, k: int, alpha: float, group: bool = False
+) -> float:
+    for name in ("calib", "test"):
+        if not np.isfinite(margin[table.of(name), k]).all():  # NaN must never mean "keep"
+            raise ValueError(f"non-finite margin of r* ({table.rep_ids[k]}) on {name}")
+    cal = table.of("calib")
+    # fewer than ⌈1/α⌉ − 1 calib units: escalation_threshold returns RAW_ONLY (esc_rate 1)
+    return crc.escalation_threshold(
+        margin[cal, k], table.d[cal, k], alpha, groups=table.bearing_id[cal] if group else None
+    )
+
+
+def escalation_pick(
+    table: Table, margin: np.ndarray, alpha: float, cost_nominal: np.ndarray
+) -> tuple[int, float] | None:
+    """(r*, λ̂) of the plain "esc" variant: r* from ptrain only, λ̂ from calib only; None if no
+    candidate."""
+    from kai.select.policies import choose_r_star
+
+    ok = _esc_candidates(table, margin, cost_nominal)
+    if not ok:
+        return None
+    pt, d = table.of("ptrain"), table.d
+    k = choose_r_star(1.0 - margin[pt], d[pt], cost_nominal, float(cost_nominal[0]), alpha, ok)
+    return k, _esc_lambda(table, margin, k, alpha)
+
+
 def escalation_rows(
     table: Table,
     margin: np.ndarray,
@@ -643,38 +712,22 @@ def escalation_rows(
     Candidates: reps k ≥ 1 with finite margins on every ptrain row and finite nominal cost.
     Returns [] if there is no candidate.
     """
-    from kai.select.policies import choose_r_star
-
-    pt, cal, test = table.of("ptrain"), table.of("calib"), table.of("test")
-    d = table.d
-    ok = [
-        k
-        for k in range(1, d.shape[1])
-        if np.isfinite(margin[pt, k]).all() and np.isfinite(cost_nominal[k])
-    ]
-    if not ok:
-        return []
+    cal, test, d = table.of("calib"), table.of("test"), table.d
     overhead = float(OVERHEAD_BYTES)
     raw_bytes = table.payload_bytes[test, 0] + overhead
     units = table.bearing_id[test]
     rows: list[dict[str, Any]] = []
     for alpha in alphas:
-        k = choose_r_star(1.0 - margin[pt], d[pt], cost_nominal, float(cost_nominal[0]), alpha, ok)
+        pick = escalation_pick(table, margin, alpha, cost_nominal)
+        if pick is None:
+            return []
+        k = pick[0]
         n_units = len(np.unique(table.bearing_id[cal]))
         for variant in ("esc", "esc_group"):
             if variant == "esc_group" and not groups_ok:
                 continue
-            for name, part in (("calib", cal), ("test", test)):
-                if not np.isfinite(margin[part, k]).all():  # NaN must never mean "keep"
-                    raise ValueError(f"non-finite margin of r* ({table.rep_ids[k]}) on {name}")
-            # fewer than ⌈1/α⌉ − 1 calib units: escalation_threshold returns RAW_ONLY, so the
-            # group row stays (esc_rate 1, risk 0) and fold means cover all folds
-            lam = crc.escalation_threshold(
-                margin[cal, k],
-                d[cal, k],
-                alpha,
-                groups=table.bearing_id[cal] if variant == "esc_group" else None,
-            )
+            # a group row with too few calib units stays (esc_rate 1, risk 0): fold means cover all
+            lam = _esc_lambda(table, margin, k, alpha, variant == "esc_group")
             esc = crc.escalate_mask(margin[test, k], lam)
             loss = d[test, k] & ~esc
             # uplink frames only: (r* + OVERHEAD) + escalated * (raw + OVERHEAD), over (raw +
@@ -881,6 +934,12 @@ def policies(
             GreedySafe(model, mission),
             Certifier(ctx.lam_cls[alpha], menu=mask(CLASSICAL)),
         )
+    esc_policy: dict[str, Callable[[], tuple[Selector, Certifier]]] = {}
+    if ctx.esc is not None and alpha in ctx.esc and which == "main":
+        # exploratory (ADR 0030): fixed r*, everything safe; the certificate is on the escalation
+        # (the DES sends raw when the margin is below λ̂), not on a safe set
+        r_star = ctx.esc[alpha][0]
+        esc_policy[ESC_POLICY] = lambda: (Static(r_star, ESC_POLICY), Certifier(crc.ALL))
     if which == "main":
         marginal = bl.marginally_admissible(d_cal, alpha)
         return {
@@ -944,6 +1003,7 @@ def policies(
             ),
             **latent,
             **classical,
+            **esc_policy,
             "oracle": lambda: (Oracle(lookup, mission), cert0),
         }
     no_enc = replace(model, profiles=model.profiles.without_encode_cost())
@@ -1103,6 +1163,8 @@ def run_cell(
             COMMITTEE_POLICIES, (ctx.workload(n_windows, scores="committee"), ctx.model_d)
         )
         special[DEC_POLICY] = (ctx.workload(n_windows, scores="dec"), ctx.model_dec)
+    if ctx.esc is not None and cell.alpha in ctx.esc:
+        special[ESC_POLICY] = (ctx.workload(n_windows, esc_alpha=cell.alpha), ctx.model)
     scenario = Scenario(
         make_trace(cell, seed), cell.deadline_ms, load=cell.load, n_sensors=cell.n_sensors,
         window_period_ms=ctx.window_period_ms, rtt_ms=cell.rtt_ms,

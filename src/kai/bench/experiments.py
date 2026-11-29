@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import math
 import multiprocessing as mp
 import os
@@ -47,6 +48,8 @@ from kai.select.base import Window
 from kai.select.cost import CostModel, Overheads, Profiles, State
 from kai.select.policies import GreedySafe
 from kai.tasks.pipeline import Table
+
+log = logging.getLogger(__name__)
 
 
 def profile_file(name: str) -> Path:
@@ -526,13 +529,14 @@ def e2_certificate(cfg: DictConfig) -> dict:  # noqa: PLR0912, PLR0915 - one rec
                         float(roc_auc_score(d_cal[:, k], gd_cal[:, k]))
                     )
         # exploratory (ADR 0030): escalate to raw on the cloud head's margin; nothing above changes
-        em = ev.escalation_margins(fold, t, work() / cfg.dataset.windows)
-        if em is not None:
-            n_cal, n_test = int(t.of("calib").sum()), int(test.sum())
-            rows.extend(
-                {"fold": fold.name, **r, "n_calib": n_cal, "n_test": n_test}
-                for r in ev.escalation_rows(t, em[0], alphas, cost, True)  # groups_ok per α inside
-            )
+        try:  # a bad margin must not fail the pre-registered rows of E2
+            em = ev.escalation_margins(fold, t, work() / cfg.dataset.windows)
+            esc_rows = [] if em is None else ev.escalation_rows(t, em[0], alphas, cost, True)
+        except ValueError as err:
+            log.warning("escalation rows skipped for %s: %s", fold.name, err)
+            esc_rows = []
+        n_cal, n_test = int(t.of("calib").sum()), int(test.sum())
+        rows.extend({"fold": fold.name, **r, "n_calib": n_cal, "n_test": n_test} for r in esc_rows)
         for alpha in alphas:
             lams = {
                 v: threshold(ctx.lambdas[alpha], v, alpha, t.rep_ids)
