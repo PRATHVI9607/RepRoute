@@ -207,3 +207,15 @@ def test_decode_and_head_are_timed_inside_one_call_without_the_warm_up() -> None
     profiles, _ = pf.profile_menu([rep], Zoo(), windows, repeats=6, with_load=False)  # type: ignore[arg-type]
     assert len(calls) == 5 + 6
     assert (profiles[0].t_dec_ms, profiles[0].t_head_ms) == (0.25, 0.5)
+
+
+def test_co_tenants_restore_affinity_when_a_start_fails(monkeypatch) -> None:
+    class Boom:
+        def Process(self, *a: Any, **k: Any) -> Any:
+            raise RuntimeError("no start")
+
+    monkeypatch.setattr(pf.mp, "get_context", lambda _m: Boom())
+    before = os.sched_getaffinity(0)
+    with pytest.raises(RuntimeError, match="no start"), pf.co_tenants(1):
+        pass
+    assert os.sched_getaffinity(0) == before

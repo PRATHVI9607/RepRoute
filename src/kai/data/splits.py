@@ -45,6 +45,8 @@ def make_l1_splits(
     Within a repeat every bearing is a test bearing in exactly one fold; the rest are divided into
     train / ptrain (sufficiency-predictor training) / calib so that no bearing is shared.
     """
+    if n_folds < 2:
+        raise ValueError(f"n_folds must be >= 2, got {n_folds}")
     by_class: dict[int, list[str]] = defaultdict(list)
     for b in sorted(bearing_labels):
         by_class[bearing_labels[b]].append(b)

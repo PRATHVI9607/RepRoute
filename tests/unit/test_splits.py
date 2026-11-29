@@ -90,3 +90,9 @@ def test_windowset_rejects_bearing_with_two_labels(ws: WindowSet) -> None:
     )
     with pytest.raises(ValueError, match="more than one label"):
         bad.bearing_labels()
+
+
+@pytest.mark.parametrize("n_folds", [0, 1])
+def test_l1_rejects_fewer_than_two_folds(n_folds: int) -> None:
+    with pytest.raises(ValueError, match="n_folds must be >= 2"):
+        make_l1_splits({"a": 0, "b": 1}, "d", 0, n_folds=n_folds)

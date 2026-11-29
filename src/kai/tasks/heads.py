@@ -70,6 +70,8 @@ def tune_and_fit(
         return _linear(x, y, 1.0, seed)
     stride = max(1, len(x) // search_rows)
     xs, ys, gs = x[::stride], y[::stride], groups[::stride]
+    if len(np.unique(gs)) < 2:  # no grouped CV possible on one group: skip the search
+        return _linear(x, y, 1.0, seed)
     folds = list(GroupKFold(n_splits=min(3, len(np.unique(gs)))).split(xs, ys, gs))
 
     def build(trial: optuna.trial.BaseTrial, xt: np.ndarray, yt: np.ndarray) -> Head:

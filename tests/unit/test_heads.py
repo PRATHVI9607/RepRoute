@@ -290,3 +290,10 @@ def test_cloud_server_callback_failure_does_not_break_reply(fold_dir, ws: Window
     assert reply.window_id == 99
     assert isinstance(reply.decision, int)
     assert server.frames == 1
+
+
+def test_one_group_does_not_raise(rng: np.random.Generator, ws: WindowSet) -> None:
+    x, y, _ = blobs(rng, 60)
+    assert tune_and_fit(x, y, np.zeros(len(x), int), n_trials=2, seed=0, n_jobs=1) is not None
+    one = np.zeros(len(ws.x), int)
+    assert tr.train_specnet(ws.x, ws.label, one, seed=0) is not None

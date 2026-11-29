@@ -446,7 +446,8 @@ def run_fold(  # noqa: PLR0915 - one linear recipe; splitting it would hide the 
     f_raw, f_raw_onnx = chosen.model, chosen.onnx
     stage(f"f_raw trained ({chosen.name})")
     (out_dir / "f_raw.onnx").write_bytes(f_raw_onnx)
-    # decisions come from the exported model: what is certified is exactly what the cloud runs
+    # decisions: ONNX session for CPU models; w2v decides with torch on GPU (ONNX parity is checked
+    # at export, tol 1e-3, and argmax flips on 32 windows are recorded, not gated)
     session = ort.InferenceSession(f_raw_onnx, providers=["CPUExecutionProvider"])
     on_gpu = isinstance(f_raw, W2VClassifier)  # 700 ms/clip on one CPU thread: the cloud has a GPU
     # wav2vec2 inference runs on the GPU like its training, whatever the fold's --device

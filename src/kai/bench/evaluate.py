@@ -871,7 +871,7 @@ def metrics(
         # among certified decisions above divides by P(certified) and is not bounded by α.
         "risk_certified_joint": float((res.disagreed & certified & sent).sum() / n),
         "rate_certified_on_time": float((certified & sent & ~res.late).mean()),
-        "risk_sent": float(res.disagreed[sent].mean()) if sent.any() else 0.0,
+        "risk_sent": float(res.disagreed[sent].mean()) if sent.any() else float("nan"),
         "risk_all": float(res.disagreed.sum() / n),  # undelivered windows cannot disagree
         "probe_rate": float(res.probed.mean()),  # < 1 only for a cascade (ADR 0011)
         "switching_rate": float(np.mean(np.diff(res.rep[sent]) != 0)) if sent.sum() > 1 else 0.0,

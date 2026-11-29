@@ -84,3 +84,11 @@ def test_certified_late_cap_uses_the_nominal_deadline() -> None:
     # waited 2·D and a backlog that adds more than 8·D: over the 10·D cap, so it defers
     s = replace(s, backlog_bytes=1e6 * 8 * d / 1e3 / 8 * 9)
     assert sel.select(win, s).flag == "deferred"
+
+
+def test_risk_sent_is_nan_when_nothing_is_sent() -> None:
+    cell = ev.Cell("static", 1e6, 100.0, 0.0, 8, 0.1)
+    sc = Scenario(tr.static(1e5), deadline_ms=100, n_sensors=8)
+    res = simulate(sc, toy_workload(np.random.default_rng(5), 20), Static(0), CERT, MODEL)
+    res = replace(res, rep=np.full_like(res.rep, -1))
+    assert np.isnan(ev.metrics(res, cell, MODEL)["risk_sent"])

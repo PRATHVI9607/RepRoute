@@ -206,3 +206,33 @@ def test_loopback_with_telemetry_callback(bundle_dir, fold_dir, ws: WindowSet) -
         assert ev["cloud_ms"] == rec["cloud_ms"]
         assert ev["measured_cloud_dec_ms"] >= 0.0
         assert ev["measured_cloud_head_ms"] >= 0.0
+
+
+def test_runtime_and_des_agree_on_rep_and_wire_bytes_on_an_easy_link(
+    bundle_dir, fold_dir, ws: WindowSet
+) -> None:
+    """REVIEW invariants 2 and 7: same windows, static fast link, no audit -> same rep and bytes.
+
+    Exact, not bounded: the DES charges the table's real encoded sizes (not q95) + OVERHEAD_BYTES.
+    """
+    from kai.certify.runtime import Certifier
+    from kai.contracts.frame import OVERHEAD_BYTES
+    from kai.link import traces as tr
+    from kai.link.des import Scenario, Workload, simulate
+    from kai.select.cost import CostModel, Profiles
+
+    table = Table.load(fold_dir / "table.npz")
+    bundle = load_bundle(bundle_dir)
+    model = CostModel(Profiles.from_list(bundle.profiles), bundle.overheads, ENERGY, PRICES)
+    n = 12
+    ids = np.flatnonzero(table.of("test"))[:n]
+    work = Workload(ghat=np.zeros((n, len(table.rep_ids))), phi=table.phi[ids],
+                    d=table.d[ids], payload_bytes=table.payload_bytes[ids])  # fmt: skip
+    cfg = EdgeConfig(deadline_ms=500, period_ms=2, shape_bps=1e9, load=0.0, p_audit=0.0)
+    for k in range(len(table.rep_ids)):
+        records = loop(bundle_dir, ws, table, cfg, n=n, selector=Static(k))
+        sc = Scenario(tr.static(1e9), deadline_ms=500, window_period_ms=2, rtt_ms=1, p_audit=0.0)
+        res = simulate(sc, work, Static(k), Certifier(lam=0.05), model)
+        assert [r["rep"] for r in records] == res.rep.tolist() == [k] * n
+        assert [r["bytes"] for r in records] == res.wire_bytes.tolist()
+        assert res.wire_bytes.tolist() == (work.payload_bytes[:, k] + OVERHEAD_BYTES).tolist()

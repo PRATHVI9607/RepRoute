@@ -149,17 +149,20 @@ def _fit_front_linear(
     def make(c: float) -> LogisticRegression:
         return LogisticRegression(C=c, max_iter=3000, class_weight="balanced", random_state=seed)
 
-    folds = list(GroupKFold(min(3, len(np.unique(groups)))).split(z, y, groups))
-    scores = {
-        c: np.mean(
-            [
-                f1_score(y[va], make(c).fit(z[tr], y[tr]).predict(z[va]), average="macro")
-                for tr, va in folds
-            ]
-        )
-        for c in cs
-    }
-    best = make(max(scores, key=scores.__getitem__)).fit(z, y)
+    if len(np.unique(groups)) < 2:  # no grouped CV on one group: take the middle regularisation
+        best = make(cs[len(cs) // 2]).fit(z, y)
+    else:
+        folds = list(GroupKFold(min(3, len(np.unique(groups)))).split(z, y, groups))
+        scores = {
+            c: np.mean(
+                [
+                    f1_score(y[va], make(c).fit(z[tr], y[tr]).predict(z[va]), average="macro")
+                    for tr, va in folds
+                ]
+            )
+            for c in cs
+        }
+        best = make(max(scores, key=scores.__getitem__)).fit(z, y)
     with torch.no_grad():
         model.mean.copy_(torch.from_numpy(mean).float())
         model.scale.copy_(torch.from_numpy(scale).float())

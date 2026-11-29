@@ -141,22 +141,31 @@ class co_tenants:
 
     def __enter__(self) -> co_tenants:
         self._saved = os.sched_getaffinity(0)
+        self._procs = []
         pin_process({self.core})
-        ctx = mp.get_context("spawn")  # the parent holds ONNX Runtime threads: never fork it
-        self._procs = [
-            ctx.Process(target=_burn, args=(self.core,), daemon=True) for _ in range(self.m)
-        ]
-        for p in self._procs:
-            p.start()
-        if self.m:
-            time.sleep(1.0)  # let the tenants start and the scheduler settle into fair shares
+        try:
+            ctx = mp.get_context("spawn")  # the parent holds ONNX Runtime threads: never fork it
+            self._procs = [
+                ctx.Process(target=_burn, args=(self.core,), daemon=True) for _ in range(self.m)
+            ]
+            for p in self._procs:
+                p.start()
+            if self.m:
+                time.sleep(1.0)  # let the tenants start and the scheduler settle into fair shares
+        except BaseException:  # a failed start must not leave the pin or started tenants behind
+            self._cleanup()
+            raise
         return self
 
-    def __exit__(self, *exc: object) -> None:
+    def _cleanup(self) -> None:
         for p in self._procs:
-            p.terminate()
-            p.join()
+            if p.pid is not None:  # only tenants that actually started
+                p.terminate()
+                p.join()
         pin_process(self._saved)
+
+    def __exit__(self, *exc: object) -> None:
+        self._cleanup()
 
 
 def fit_load_exponent(loads: list[float], mean_ms: list[float]) -> float:
