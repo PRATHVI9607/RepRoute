@@ -94,8 +94,7 @@ Existing industrial frameworks either:
 
 1. **Menu of Diverse Representations (R0–R7):** At every 64 ms window, the edge evaluates uncompressed waveforms, lossless streams, bounded wavelets, envelope-spectral energy bands, time-domain summary statistics, and compact learned latent codes (16 bytes).
 2. **Distribution-Free Certificate:** Rather than hoping a compressed representation preserves diagnosis, a cheap probe evaluates a **Conformal Risk Control (CRC)** certificate calibrated on held-out physical bearing units.
-3. **Provable Guarantee:** The cloud model's expected decision disagreement with raw data is mathematically bounded:
-   $$\mathbb{E}[\mathbb{I}(\hat{y}_r(x) \neq f_{\text{raw}}(x))] \leq \alpha \quad (\alpha = 0.05)$$
+3. **Provable Guarantee:** Under exchangeable units, any policy that stays inside the certified safe set $\mathcal{S}_{\hat{\lambda}}$ satisfies $\mathbb{E}[d_\pi \cdot \mathbb{1}\{\text{certified}\}] \leq \alpha$ ($\alpha = 0.05$): an expected bound per offered window, not per fold and not the rate among certified decisions (`docs/theory/proposition1.md`).
 
 ---
 
@@ -117,17 +116,16 @@ For every arriving sensor window $x \in \mathbb{R}^N$:
   where threshold $\hat{\lambda}$ is calibrated via Conformal Risk Control (CRC) over held-out physical machines.
 
 > **Proposition 1 (Certify-then-Optimize):**  
-> *Under exchangeability across physical bearing units, for **any** selection policy $\pi$ choosing strictly within $\mathcal{S}_{\hat{\lambda}}(x)$, the expected decision disagreement is bounded:*  
-> $$\mathbb{E}\left[\mathbb{I}\left(\hat{y}_{\pi(x, z)}(x) \neq f_{\text{raw}}(x)\right)\right] \leq \alpha$$
+> *Under exchangeable units, for **any** selection policy $\pi$ choosing strictly within $\mathcal{S}_{\hat{\lambda}}(x)$, $\mathbb{E}[d_\pi \cdot \mathbb{1}\{\text{certified}\}] \leq \alpha$: an expected bound per offered window, not per fold and not the rate among certified decisions (`docs/theory/proposition1.md`).*
 
 ### Stage 2: System-State Cost Optimization
-Once the safe set $\mathcal{S}_{\hat{\lambda}}(x)$ is formed, any cost-minimizing policy (Greedy `S1`, Model Predictive Control `S2`, or Contextual Bandits) evaluates the live operational state $z_t = (\hat{B}, \hat{\text{RTT}}, Q_{\text{backlog}}, \rho_{\text{load}}, E_{\text{budget}}, D)$:
+Once the safe set $\mathcal{S}_{\hat{\lambda}}(x)$ is formed, any cost-minimizing policy (Greedy `S1`, Model Predictive Control `S2`, or Contextual Bandits (not built, ADR 0009; any such π must use no calib or test labels)) evaluates the live operational state $z_t = (\hat{B}, \hat{\text{RTT}}, Q_{\text{backlog}}, \rho_{\text{load}}, E_{\text{budget}}, D)$:
 
 $$\text{cost}(r \mid z) = p_{\text{byte}} \cdot (S_r + 28) + p_J \cdot E_r + p_{\text{cpu}} \cdot t_{\text{edge}, r} + p_{\text{late}} \cdot \max(0, L_r - D)$$
 
 $$r^* = \arg\min_{r \in \mathcal{S}_{\hat{\lambda}}(x) \cap \text{Feasible}(z)} \text{cost}(r \mid z)$$
 
-Because the certificate guarantees safety for **all** elements in $\mathcal{S}_{\hat{\lambda}}$, the optimizer can be swapped, tuned, or learned via RL **without invalidating the statistical certificate**.
+Because the certificate guarantees safety for **all** elements in $\mathcal{S}_{\hat{\lambda}}$, the optimizer can be swapped, tuned, or learned via RL (not built, ADR 0009; any such π must use no calib or test labels) **without invalidating the statistical certificate**.
 
 ### The 4-Tier Degradation Ladder
 
@@ -326,7 +324,7 @@ RepRoute guarantees reproducibility across physical networks through a three-tie
    - 3 Sensor Node Densities ($S \in \{1, 8, 32\}$ channels)
    - 3 Risk Budgets ($\alpha \in \{0.02, 0.05, 0.10\}$)
 2. **Docker Linux NetEm Kernel Shaping:** Live testing inside Docker containers with `tc qdisc` kernel token-bucket shapers validating packet loss, jitter, and delay.
-3. **Hardware Sim-to-Real Agreement (H7):** Validated agreement between DES and live socket execution within **1.0% p50 latency** inside Docker and **4.2%** over loopback.
+3. **Hardware Sim-to-Real Agreement (H7):** H7 not supported: the worst p50 gap was 11.6 % over loopback; Docker (E7d) gave 1.0 %, descriptive. Both runs are stale until rerun.
 
 ---
 
@@ -475,8 +473,8 @@ uv run --no-sync kai edge artifacts/bundles/latest_bundle/ data/processed/replay
 | **v1.1** | Distribution-Free Conformal Risk Control Calibration | `kai.certify.crc` | ✅ **Completed** |
 | **v1.2** | Select-then-Encode Edge Runtime (NumPy + ONNX) | `kai.edge` | ✅ **Completed** |
 | **v1.3** | Discrete-Event Simulator (1,296 Scenarios) & NetEm Loop | `kai.link.des` | ✅ **Completed** |
-| **v1.4** | Multi-Domain Validation (HAR, Sleep-EDF, PTB-XL) | `kai.data` | ✅ **Completed** |
-| **v2.0** | Cascade Safe Set Formulation & Anti-Drift ACI Loop | `kai.certify.aci` | ✅ **Completed** |
+| **v1.4** | Multi-Domain Validation (run on 6+ datasets; most hypotheses not supported, see results reports) | `kai.data` | ⚠️ *Partial* |
+| **v2.0** | Cascade Safe Set Formulation (built, ADR 0011; refuses ACI by design) | `kai.certify.aci` | ⚠️ *Partial* |
 | **v2.1** | Physical Raspberry Pi 5 Deployment & Benchmarking | Hardware Lab | 🔄 *In Progress* |
 | **v2.2** | Hardware Power Rail Calibration (USB Power Meter) | Physical Energy | 🔄 *In Progress* |
 | **v2.3** | Multi-Sensor Array Synchronization & Spatial Aggregation | Industrial Edge | ⏳ *Planned* |

@@ -27,13 +27,13 @@ the E3 grid of `configs/scenario/grid.yaml`, price preset `metered_cellular`, mi
 `fidelity_first`. `test` is read once.
 
 **Edge setting (S-H3′ only).** Every edge time × k and CPU power ÷ k, so energy per window is
-unchanged (ADR 0027). **[OPEN]** k = 10 as for SHHS, unless the reduced E3k gives a reason to
+unchanged (ADR 0027). (settled 2026-11-29) k = 10 as for SHHS, unless the reduced E3k gives a reason to
 change it. Any change is post-selection and must say so.
 
 | ID | Statement | Metric and test | Threshold |
 |---|---|---|---|
-| **S-H3′** Cost on a slow edge | Kai (`kai_s1_v0`) is cheaper than both the best single representation (B4, uncertified) and f_raw on the edge (b14). | (a) `1 − total_Kai / total_B4` and (b) `1 − total_Kai / total_b14`, per fold, each over the grid cells feasible for both policies of that pair (`c_summary`; ADR 0028 §4: "revised S-H3′ on feasible cells"). Source: `kai exp e3k k_grid=[10] max_folds=5` (`e3_k10`, 5 folds). One-sided test of each threshold over folds; p = max(p_a, p_b). | (a) ≥ 0.20 and (b) ≥ 0.10 **[OPEN: keep or revise]** |
-| **S-H2a** Certificate | As for SHHS: in expectation over calibration draws, under exchangeable subjects, V0 keeps the mean safe-set risk of certified decisions within α + 0.01 (non-inferiority, ADR 0022). | Safe-set risk per fold for each α; one-sided test that the fold mean is below α + 0.01; p = max over α. | mean ≤ α + 0.01 for every α |
+| **S-H3′** Cost on a slow edge | Kai (`kai_s1_v0`) is cheaper than both the best single representation (B4, uncertified) and f_raw on the edge (b14). | (a) `1 − total_Kai / total_B4` and (b) `1 − total_Kai / total_b14`, per fold, each over the grid cells feasible for both policies of that pair (`c_summary`; ADR 0028 §4: "revised S-H3′ on feasible cells"). Source: `kai exp e3k k_grid=[10] max_folds=5` (`e3_k10`, 5 folds). One-sided test of each threshold over folds; p = max(p_a, p_b). | (a) ≥ 0.20 and (b) ≥ 0.10 (settled 2026-11-29) |
+| **S-H2a** Certificate | As for SHHS: in expectation over calibration draws, under exchangeable subjects, V0 keeps the mean per-window E[d · 1{certified}] within α + 0.01 (non-inferiority, ADR 0022). | Safe-set risk per fold for each α; one-sided test that the fold mean is below α + 0.01; p = max over α. | mean ≤ α + 0.01 for every α |
 | **S-H5** Heterogeneity | The full menu beats the best within-family controller. | `1 − total_Kai / min(total_compression-only, total_learned-only)` (E5, laptop edge timings, α = 0.05), per fold; one-sided test. | ≥ 0.10 |
 
 **Tests, multiple testing, reporting.** As in the SHHS pre-registration, word for word:
@@ -52,6 +52,8 @@ candidates' `ptrain` scores.
 1. k for S-H3′, and the S-H3′ thresholds. **Settled 2026-11-29 by the user: keep the draft**
    (k = 10, (a) ≥ 0.20, (b) ≥ 0.10). Seen at that time: the reduced E3k (exploratory, k = 1, 10,
    100, one fold, Paderborn, Sleep-EDF, Icentia), where neither `kai_s1_v0` nor
-   `kai_s1_v0_classical` was cheaper than b14 on feasible cells. Nothing was changed after seeing it.
+   `kai_s1_v0_classical` was cheaper than b14 on feasible cells; the ADR 0027 E3s sweep (k = 10,
+   full grid, 3 datasets); the Sleep-EDF e3_k* sweeps; and the SHHS (b) threshold had itself been
+   set after exploratory numbers. Nothing was changed after seeing them.
 2. A statement of what the remaining ADR 0028 runs showed, written before freezing.
 3. The `theory-reviewer` pass over every sentence that states a guarantee.

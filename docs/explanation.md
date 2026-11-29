@@ -13,7 +13,7 @@ Sources sit in one line at the end of each section. A number with no source is a
 
 ## 1. What Kai is
 
-Kai is a research system for sensors. The sensor sits at the "edge", a small device near the machine. It sends data to the "cloud", a bigger computer that makes the final decision. For each short slice of signal, called a **window**, the edge must choose what to send. It can send the raw samples, a lossless-compressed copy, a lossy-compressed copy, a handful of engineered numbers, or a tiny learned code. Kai makes that choice per window. It first uses a statistical test to find the choices that are "safe", meaning the cloud would very probably decide the same as it would from the raw data. It then picks the cheapest safe choice. The method is called **certify-then-optimize**. The repository holds the runtime, a benchmark ("Kai-Bench"), a simulator and the experiment scripts. The paper is not finished.
+Kai is a research system for sensors. The sensor sits at the "edge", a small device near the machine. It sends data to the "cloud", a bigger computer that makes the final decision. For each short slice of signal, called a **window**, the edge must choose what to send. It can send the raw samples, a lossless-compressed copy, a lossy-compressed copy, a handful of engineered numbers, or a tiny learned code. Kai makes that choice per window. It first uses a statistical test to find the choices that are "safe", meaning that, on average, at most an α share of offered windows get a different decision than f_raw would give. It then picks the cheapest safe choice. The method is called **certify-then-optimize**. The repository holds the runtime, a benchmark ("Kai-Bench"), a simulator and the experiment scripts. The paper is not finished.
 
 Sources: PRD §0 (`PRD.md`).
 
@@ -37,13 +37,13 @@ Taken from the run logs (`~/.cache/kai/logs/night1111.log`, `next.log`) and the 
 - HMC download, then folds, then runs (about 8 h). This waits until its pre-registration is frozen.
 - SHHS, when access arrives.
 
-**Open decision.** Freezing the HMC pre-registration: the value of k and the S-H3′ thresholds.
+**Settled 2026-11-29.** HMC pre-registration: k = 10, S-H3′ thresholds as drafted.
 
 **What the results have shown so far.**
 - The reference model is good enough on every dataset (gate G1 met on all eight reported datasets).
 - H1, H3, H4 and H6 failed on every report. They stay failed.
 - H5 (a mixed menu beats a single family) meets its rule on Sleep-EDF and Icentia11k, and on some older or exploratory runs.
-- Running the reference model on the edge (`b14`) beats Kai in the exploratory comparisons. In the reduced E3k it was never beaten up to k = 100.
+- Running the reference model on the edge (`b14`) beats Kai in the exploratory comparisons. In the reduced E3k it was never beaten up to k = 10 on Paderborn and k = 100 on Sleep-EDF and Icentia11k.
 - The expected-risk guarantee works as an expectation. It does not pass the pre-registered threshold test, for reasons given in section 11.
 
 Long jobs run with `systemd-run --user`, with `notify-send` per stage. Progress is shown by `scripts/status.sh`.
@@ -91,7 +91,7 @@ The guarantee is on *expected* disagreement with the raw-data model, for certifi
 
 ### 4.2 The certificate variants
 
-- **CRC / V0.** Conformal Risk Control. From calibration windows it picks the largest λ̂ with `(n·R̂ + 1)/(n + 1) ≤ α`. It bounds the *expected* safe-set risk, and holds for any policy that stays inside the safe set. Under exchangeable windows, the bound is per offered window: E[d_π·1{certified}] ≤ α. It does not bound the disagreement rate among certified decisions (`docs/theory/proposition1.md`).
+- **CRC / V0.** Conformal Risk Control. From calibration windows it picks the largest λ̂ with `(n·R̂ + 1)/(n + 1) ≤ α`. It bounds the *expected* safe-set risk, and holds for any policy that stays inside the safe set. Under exchangeable units, the bound is per offered window: E[d_π·1{certified}] ≤ α. It does not bound the disagreement rate among certified decisions (`docs/theory/proposition1.md`).
 - **LTT / V1.** Learn-then-Test. It uses an exact binomial test with fixed-sequence testing to bound risk with probability ≥ 1−δ. The binomial model assumes independent windows, so its p-values are optimistic. `V1` is a single threshold. `v1_per_rep` has one threshold per representation.
 - **V2.** CRC calibrated for one specific policy. It is valid only for that policy and state distribution.
 - **ACI.** Adaptive Conformal Inference. With small probability `p_audit` (0.02) the edge also sends raw. The cloud sees whether the choice agreed, and ACI moves the working level. It tracks realised risk and has no finite-sample guarantee.
@@ -104,7 +104,7 @@ The guarantee is on *expected* disagreement with the raw-data model, for certifi
 
 When Kai picks a payload, the decision lands on a "degradation ladder" with four outcomes.
 
-- **certified.** A representation inside the safe set was sent. Only these decisions are covered by the guarantee. Under exchangeable windows, the bound is per offered window: E[d_π·1{certified}] ≤ α. It does not bound the disagreement rate among certified decisions (`docs/theory/proposition1.md`).
+- **certified.** A representation inside the safe set was sent. Only these decisions are covered by the guarantee. Under exchangeable units, the bound is per offered window: E[d_π·1{certified}] ≤ α. It does not bound the disagreement rate among certified decisions (`docs/theory/proposition1.md`).
 - **deferred.** Nothing safe met the deadline under `fidelity_first`, so the window is cached and sent later. This is outside the certificate.
 - **uncertified.** Under `liveness_first`, the cheapest deadline-feasible representation was sent even though it is outside the safe set.
 - **dropped.** The buffer was full and policy allowed discarding.
@@ -205,7 +205,7 @@ The menu is fixed in `MENU_ORDER` (`src/kai/reps/registry.py`). The names r8 and
 
 Not built: R8 (JEPA-style predictive latent) and R9 (MiniRocket features). See ADR 0009. The E1 reports profile 9 representations (11 with log-mel).
 
-Payload sizes at Paderborn: raw 8,190 B, r6 and r7 16 B, r4 24 B, r5 32 B, r3 128 B.
+Payload sizes at Paderborn: raw 8,192 B (4,096 int16 samples), r6 and r7 16 B, r4 24 B, r5 32 B, r3 128 B.
 
 ### 5.6 Step 5: predictor, calibration and bundle
 
@@ -342,7 +342,7 @@ A hypothesis is **supported** only if its threshold is met **and** Holm rejects 
 ### 7.2 How we guard against fooling ourselves
 
 - Every candidate model is recorded, losers included. Hyper-parameters are tuned only by inner cross-validation on training units.
-- `test` is read once. `ptrain` and `calib` never select models.
+- `test` is read once. `calib` never selects models; `ptrain` chooses `f_raw` per fold (ADR 0028 §7), and `calib` and `test` take no part, so the certificate's validity is unchanged.
 - Repeats share test units, so p-values are optimistic.
 - Confidence intervals come in two kinds. The **BCa CI** (bias-corrected and accelerated bootstrap) is over folds. It under-covers with about 5 folds. The **block bootstrap** resamples whole units, because windows inside a unit are dependent.
 - The **N–B correction** (Nadeau–Bengio) is a corrected resampled t-test that widens the variance because folds share training data. It is used only as a sensitivity column and is exploratory (ADR 0024).
@@ -417,7 +417,7 @@ Protocol: 5 leave-participants-out folds, one repeat, a random 1,000 participant
 **This is a DRAFT. It is not frozen.** It was drafted 2026-11-12. ADR 0028 §4 freezes it after the remaining ADR 0028 runs and **before** HMC is downloaded. HMC must not be downloaded or read before freezing. It uses the same S-H3′, S-H2a and S-H5 tests as SHHS, on the HMC sleep data (151 subjects, one night each). `f_raw` is chosen per outer fold from `wave` and `spec` by `ptrain` macro-F1. S-H3′ is revised to be computed over cells feasible for both policies of each pair.
 
 Items still marked **[OPEN]**:
-1. k for S-H3′ and the S-H3′ thresholds (draft default k = 10, "keep or revise").
+1. k for S-H3′ and the S-H3′ thresholds: settled 2026-11-29, k = 10, thresholds as drafted.
 2. A written statement of what the remaining ADR 0028 runs showed.
 3. A `theory-reviewer` pass over every sentence that states a guarantee.
 
@@ -517,7 +517,7 @@ H2a is "not supported" (threshold not met) on Paderborn, HAR, Speech Commands (r
 
 | Hypothesis | Verdict | Key numbers |
 |---|---|---|
-| H1 | not supported | 1 representation at ≥ 10 % (need ≥ 3). Best-single costs −52.5 % more than the oracle (need ≥ +25 %). A negative H1 (b) figure means best-single is cheaper than the oracle. |
+| H1 | not supported | 1 representation at ≥ 10 % (need ≥ 3). B4's total is 52.5 % below the oracle's (H1 (b) = −52.5 %; need ≥ +25 %). A negative H1 (b) figure means best-single is cheaper than the oracle. |
 | H2a | not supported | Mean V0 risk 0.0131, 0.0429, 0.0830 at α = 0.02, 0.05, 0.10. Means are ≤ α. The threshold fails on the block-bootstrap CI upper bound. Exploratory non-inferiority (margin 0.01): max p = 0.0507, does not reject at 0.05. |
 | H2b | not supported | – |
 | H3 | not supported | (a) −336.1 % reduction, CI [−510.7 %, −233.0 %] (need ≥ +20 %). (b) +35.3 % SLO reduction vs B5, CI [+29.0 %, +40.4 %] (need ≥ +30 %). |
@@ -588,7 +588,7 @@ Exploratory ADR 0026 line in the same report: `b14_edge_inference` is +16.7 % ve
 - **H1 failed everywhere.** One or two representations dominate the oracle's choices. On Paderborn it is r6 (16 bytes), at 99.54 % of cells in `results.md`. HAR has two.
 - **H5 (heterogeneity pays).** H5 meets the pre-registered rule on Sleep-EDF and Icentia11k (current reports), on PTB-XL (old report, history only) and on the exploratory log-mel variant. All transfer results are exploratory. Holm is applied within each dataset. H5 is not supported on Paderborn, Speech Commands raw or Speech Commands (x). On HAR, HUST and UORED the threshold is met but Holm does not reject. The SHHS S-H5 will test it.
 - **H2a non-inferiority (exploratory).** It is met at the 0.05 level on Sleep-EDF, Speech Commands raw and Speech Commands log-mel (the last two not current). It is not met on Paderborn (p = 0.0507), Icentia11k (p = 0.0546) or HAR (p = 0.338). These are descriptive, and the fold p-values are optimistic.
-- **Edge inference beats Kai in exploratory comparisons.** `b14` is cheaper than best-single by +16.7 % (Paderborn), +87.3 % (Sleep-EDF), +82.1 % (Icentia11k) and +55.0 % (HAR). These are exploratory (ADR 0026), at laptop speed.
+- **Edge inference beats Kai in exploratory comparisons.** `b14` is cheaper than best-single by +16.7 % (Paderborn), +87.3 % (Sleep-EDF), +82.1 % (Icentia11k) and +55.0 % (HAR; HAR report not current). These are exploratory (ADR 0026), at laptop speed.
 - **H7 and H6.** They compare the simulator with real sockets on the same laptop, never a Raspberry Pi.
 
 ### 11.9 Reduced E3k (exploratory, descriptive, one fold)
@@ -667,14 +667,14 @@ Sources: titles and decision text in `docs/adr/*.md`.
 ### 13.2 What is supported so far
 
 - G1 is met on every dataset (11.2).
-- The expected-risk idea works as an *expectation*. Mean V0 risk is ≤ α + 0.01 on most reports. The exploratory non-inferiority test rejects on 3 of 6 current reports. This is descriptive, not a confirmed guarantee. The pre-registered H2a threshold test is not supported where it was run.
+- The expected-risk idea works as an *expectation*. Mean V0 risk is ≤ α + 0.01 on most reports. The exploratory non-inferiority test rejects on 3 of 6 reports (only Sleep-EDF is current; log-mel is exploratory). This is descriptive, not a confirmed guarantee. The pre-registered H2a threshold test is not supported where it was run.
 - Heterogeneity (H5): H5 meets the pre-registered rule on Sleep-EDF and Icentia11k (current reports), on PTB-XL (old report, history only) and on the exploratory log-mel variant. All transfer results are exploratory.
 - Simulator and real runtime: H7's threshold was met descriptively (no test) on Sleep-EDF and Icentia11k (stale E7), HAR (report not current) and Paderborn E7d (stale). H7 is not supported on any dataset.
 
 ### 13.3 What is not supported
 
 - H1 (diversity), H3 (adaptation value), H4 (encode cost matters) and H6 (theory predicts reality), on every dataset reported. These stay failed.
-- In the reduced E3k (feasible cells only, one fold), neither `kai_s1_v0` nor `kai_s1_v0_classical` was cheaper than b14 at k = 1, 10 or 100. Paderborn k = 100 is undefined. The earlier full-grid ADR 0027 sweep (exploratory) showed the opposite at k = 10 on three datasets.
+- In the reduced E3k (feasible cells only, one fold), neither `kai_s1_v0` nor `kai_s1_v0_classical` was cheaper than b14 at k = 1, 10 or 100. Paderborn k = 100 is undefined. The earlier full-grid ADR 0027 sweep (exploratory) showed the opposite at k = 10 on three datasets (e3_slow10, stale; rerun before quoting).
 - The confirmatory SHHS and HMC tests are still to come.
 
 ### 13.4 Limitations
