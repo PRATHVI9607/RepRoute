@@ -236,3 +236,42 @@ def test_runtime_and_des_agree_on_rep_and_wire_bytes_on_an_easy_link(
         assert [r["rep"] for r in records] == res.rep.tolist() == [k] * n
         assert [r["bytes"] for r in records] == res.wire_bytes.tolist()
         assert res.wire_bytes.tolist() == (work.payload_bytes[:, k] + OVERHEAD_BYTES).tolist()
+
+
+def test_runtime_and_des_agree_on_the_real_selector_on_an_easy_link(
+    bundle_dir, fold_dir, ws: WindowSet
+) -> None:
+    """REVIEW invariant 2 with the deployed s1 greedy selector and certifier, not Static(k).
+
+    The DES gets ghat computed as the edge does (probe + bundle.predictor), so both sides see the
+    same safe sets. Flag and rep are asserted exactly; bytes are exact for sent windows.
+    """
+    from kai.certify.probe import probe
+    from kai.contracts.frame import OVERHEAD_BYTES
+    from kai.contracts.schemas import FLAGS
+    from kai.edge.runtime import build_certifier, build_selector
+    from kai.link import traces as tr
+    from kai.link.des import Scenario, Workload, simulate
+    from kai.select.base import NO_REP
+    from kai.select.cost import CostModel, Profiles
+
+    table = Table.load(fold_dir / "table.npz")
+    bundle = load_bundle(bundle_dir)
+    n = 12
+    ids = np.flatnonzero(table.of("test"))[:n]
+    phi = np.stack([probe(x) for x in ws.x[ids]])
+    work = Workload(ghat=bundle.predictor.predict(phi), phi=phi, d=table.d[ids],
+                    payload_bytes=table.payload_bytes[ids])  # fmt: skip
+    cfg = EdgeConfig(alpha=0.10, deadline_ms=500, period_ms=2, shape_bps=1e9, load=0.0, p_audit=0.0)
+    records = loop(bundle_dir, ws, table, cfg, n=n)
+    truth = CostModel(Profiles.from_list(bundle.profiles), bundle.overheads, ENERGY, PRICES)
+    sc = Scenario(tr.static(1e9), deadline_ms=500, window_period_ms=2, rtt_ms=1, p_audit=0.0)
+    res = simulate(sc, work, build_selector(bundle, cfg, PRICES, ENERGY),
+                   build_certifier(bundle, cfg), truth)  # fmt: skip
+    assert len(records) == n
+    for i, rec in enumerate(records):
+        assert rec["flag"] == FLAGS[res.flag[i]], i
+        assert rec["rep"] == res.rep[i], i
+        if res.rep[i] != NO_REP:
+            want = work.payload_bytes[i, rec["rep"]] + OVERHEAD_BYTES
+            assert rec["bytes"] == res.wire_bytes[i] == want
