@@ -531,6 +531,171 @@ def committee_scores(
     return ghat_d, committee, d_dec
 
 
+MARGINS_VERSION = "M1v1"
+
+
+def _margins_tag(fold_dir: Path) -> str:
+    """Cache tag of `escalation_margins`: `_fold_key` plus f_raw.onnx (waveform reps' decisions
+    depend on it) and the version of this code."""
+    f_raw = fold_dir / "f_raw.onnx"
+    key = _fold_key(fold_dir, 0, b"M|") + (f_raw.read_bytes() if f_raw.exists() else b"")
+    return f"{zlib.crc32(key + MARGINS_VERSION.encode()):08x}"
+
+
+def _margin_argmax(p: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    top = np.sort(p, axis=1)
+    return top[:, -1] - top[:, -2], p.argmax(axis=1)
+
+
+def escalation_margins(
+    fold_dir: Path, table: Table, windows_path: Path | None
+) -> tuple[np.ndarray, np.ndarray] | None:
+    """(margin [n, K] float64, argmax [n, K] int): the cloud head's softmax margin (top1 − top2 of
+    `proba()`) and argmax per window and representation, from the heads that produced `table.yhat`.
+
+    Feature reps: the stored head on `decode_for_head(encode(x))` (as `committee_features`).
+    Waveform reps other than raw: `f_raw.onnx` on the decoded window (r1: on x / 32768), as the
+    fold builder did. Column 0 (raw: the edge's own model, no cloud head) and any rep without a
+    head or proba are NaN / -1; so are the waveform reps of a fold whose f_raw is wav2vec2
+    (decided by torch on the GPU, its ONNX export may flip argmaxes). None without a windows path.
+    Cached in `margins_<tag>.npz`. Raises if an argmax differs from `table.yhat` (stale cache/key).
+    """
+    if windows_path is None:
+        return None
+    path = fold_dir / f"margins_{_margins_tag(fold_dir)}.npz"
+    if path.exists():
+        with np.load(path) as z:
+            margin, arg = z["margin"], z["argmax"]
+    else:
+        margin, arg = _compute_margins(fold_dir, table, windows_path)
+    ok = np.isfinite(margin)
+    bad = int(((arg != table.yhat) & ok).sum())
+    if bad:
+        raise ValueError(f"{fold_dir}: {bad} margin argmaxes differ from table.yhat (stale cache?)")
+    if not path.exists():
+        _atomic(fold_dir, path.name, lambda p: np.savez(p, margin=margin, argmax=arg))
+    return margin, arg
+
+
+def _compute_margins(
+    fold_dir: Path, table: Table, windows_path: Path
+) -> tuple[np.ndarray, np.ndarray]:
+    import onnxruntime as ort
+
+    from kai.reps.latent import OnnxLatent, OnnxVQ
+
+    ws = WindowSet.load(windows_path)
+    if not np.array_equal(ws.window_id, table.window_id):
+        raise ValueError(f"{windows_path}: window ids differ from {fold_dir / 'table.npz'}")
+    n_classes = int(max(table.label.max(), table.yhat.max())) + 1
+    margin = np.full(table.yhat.shape, np.nan)
+    arg = np.full(table.yhat.shape, -1, np.int64)
+    metrics = fold_dir / "metrics.json"
+    w2v = metrics.exists() and json.loads(metrics.read_text()).get("f_raw_choice") == "w2v"
+    f_raw = fold_dir / "f_raw.onnx"
+    session = None
+    if not w2v and f_raw.exists():
+        from kai.cloud.heads import _softmax
+
+        session = ort.InferenceSession(f_raw.read_bytes(), providers=["CPUExecutionProvider"])
+
+    def raw_proba(x: np.ndarray) -> np.ndarray:
+        out = [
+            session.run(None, {"x": np.asarray(x[i : i + 2048], np.float32)[:, None, :]})[0]  # type: ignore[union-attr]
+            for i in range(0, len(x), 2048)
+        ]
+        return np.asarray(_softmax(np.concatenate(out).astype(np.float64)))
+
+    for rep in load_menu(fold_dir / "menu"):
+        if rep.rep_id not in table.rep_ids or rep.rep_id == table.rep_ids[0]:
+            continue
+        k = table.rep_ids.index(rep.rep_id)
+        if rep.head_input == "waveform":
+            if session is None:
+                continue
+            if rep.rep_id == "r1_lossless":
+                p = raw_proba(ws.x / np.float32(32768))
+            else:
+                p = raw_proba(np.stack([rep.decode_for_head(rep.encode(w)) for w in ws.x]))
+        else:
+            if isinstance(rep, OnnxLatent | OnnxVQ):
+                feats = latent_features(rep, ws.x)
+            else:
+                feats = np.stack([rep.decode_for_head(rep.encode(w)) for w in ws.x])
+            head = load_head(fold_dir / "heads" / rep.rep_id)
+            p = head.proba(feats, n_classes) if isinstance(head, TreeHead) else head.proba(feats)
+        p = np.pad(p, ((0, 0), (0, max(0, n_classes - p.shape[1]))))
+        margin[:, k], arg[:, k] = _margin_argmax(p)
+    return margin, arg
+
+
+def escalation_rows(
+    table: Table,
+    margin: np.ndarray,
+    alphas: tuple[float, ...],
+    cost_nominal: np.ndarray,
+    groups_ok: bool,
+) -> list[dict[str, Any]]:
+    """M1 (ADR 0030, exploratory): per α, r* chosen on ptrain, λ̂ on calib, risk on test.
+
+    Variants "esc" (plain CRC) and "esc_group" (group CRC by bearing; only if `groups_ok`; with
+    fewer than ⌈1/α⌉ − 1 calib units it is RAW_ONLY, a row with esc_rate 1).
+    Candidates: reps k ≥ 1 with finite margins on every ptrain row and finite nominal cost.
+    Returns [] if there is no candidate.
+    """
+    from kai.select.policies import choose_r_star
+
+    pt, cal, test = table.of("ptrain"), table.of("calib"), table.of("test")
+    d = table.d
+    ok = [
+        k
+        for k in range(1, d.shape[1])
+        if np.isfinite(margin[pt, k]).all() and np.isfinite(cost_nominal[k])
+    ]
+    if not ok:
+        return []
+    overhead = float(OVERHEAD_BYTES)
+    raw_bytes = table.payload_bytes[test, 0] + overhead
+    units = table.bearing_id[test]
+    rows: list[dict[str, Any]] = []
+    for alpha in alphas:
+        k = choose_r_star(1.0 - margin[pt], d[pt], cost_nominal, float(cost_nominal[0]), alpha, ok)
+        n_units = len(np.unique(table.bearing_id[cal]))
+        for variant in ("esc", "esc_group"):
+            if variant == "esc_group" and not groups_ok:
+                continue
+            for name, part in (("calib", cal), ("test", test)):
+                if not np.isfinite(margin[part, k]).all():  # NaN must never mean "keep"
+                    raise ValueError(f"non-finite margin of r* ({table.rep_ids[k]}) on {name}")
+            # fewer than ⌈1/α⌉ − 1 calib units: escalation_threshold returns RAW_ONLY, so the
+            # group row stays (esc_rate 1, risk 0) and fold means cover all folds
+            lam = crc.escalation_threshold(
+                margin[cal, k],
+                d[cal, k],
+                alpha,
+                groups=table.bearing_id[cal] if variant == "esc_group" else None,
+            )
+            esc = crc.escalate_mask(margin[test, k], lam)
+            loss = d[test, k] & ~esc
+            # uplink frames only: (r* + OVERHEAD) + escalated * (raw + OVERHEAD), over (raw +
+            # OVERHEAD). Excludes the downlink escalation request and the extra RTT; not
+            # comparable to V0's `bytes_vs_raw`, which has no overhead.
+            sent = table.payload_bytes[test, k] + overhead + esc * raw_bytes
+            rows.append(
+                {
+                    "variant": variant, "alpha": alpha, "rep": table.rep_ids[k], "lam": float(lam),
+                    "risk": float(loss.mean()),
+                    "risk_unit_mean": float(
+                        np.mean([loss[units == u].mean() for u in np.unique(units)])
+                    ),
+                    "esc_rate": float(esc.mean()),
+                    "uplink_frame_bytes_vs_raw": float(sent.mean() / raw_bytes.mean()),
+                    "n_calib_units": n_units,
+                }
+            )  # fmt: skip
+    return rows
+
+
 def model_bytes(fold_dir: Path, kind: str = "mlp") -> dict[str, int]:
     """Size in bytes of every stored edge model: `f_raw`, `enc/<rep>`, `head/<rep>`, `predictor`,
     `predictor_d` (the newest cached file of each; absent ones are left out)."""

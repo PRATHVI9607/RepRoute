@@ -525,6 +525,14 @@ def e2_certificate(cfg: DictConfig) -> dict:  # noqa: PLR0912, PLR0915 - one rec
                     auc_runs.setdefault(("committee", rid), []).append(
                         float(roc_auc_score(d_cal[:, k], gd_cal[:, k]))
                     )
+        # exploratory (ADR 0030): escalate to raw on the cloud head's margin; nothing above changes
+        em = ev.escalation_margins(fold, t, work() / cfg.dataset.windows)
+        if em is not None:
+            n_cal, n_test = int(t.of("calib").sum()), int(test.sum())
+            rows.extend(
+                {"fold": fold.name, **r, "n_calib": n_cal, "n_test": n_test}
+                for r in ev.escalation_rows(t, em[0], alphas, cost, True)  # groups_ok per α inside
+            )
         for alpha in alphas:
             lams = {
                 v: threshold(ctx.lambdas[alpha], v, alpha, t.rep_ids)
@@ -603,6 +611,17 @@ def e2_certificate(cfg: DictConfig) -> dict:  # noqa: PLR0912, PLR0915 - one rec
             summary[f"control/a{alpha:g}/risk_same_bearings"] = float(
                 sub.risk_exchangeable_control.mean()
             )
+    for (variant, alpha), sub in frame[frame.variant.isin(["esc", "esc_group"])].groupby(
+        ["variant", "alpha"]
+    ):  # exploratory (ADR 0030)
+        tag = f"exploratory/{variant}/a{alpha:g}"
+        summary[f"{tag}/n_folds"] = len(sub)
+        summary[f"{tag}/risk_unit_mean"] = float(sub.risk_unit_mean.mean())  # headline
+        summary[f"{tag}/risk_mean"] = float(sub.risk.mean())  # window-pooled, secondary
+        summary[f"{tag}/esc_rate_mean"] = float(sub.esc_rate.mean())
+        summary[f"{tag}/uplink_frame_bytes_vs_raw"] = float(sub.uplink_frame_bytes_vs_raw.mean())
+        # descriptive, on the unit-mean risk
+        summary[f"{tag}/folds_within_alpha"] = float((sub.risk_unit_mean <= alpha).mean())
     for rid, chose in use_runs.items():
         summary[f"X25/zsel/use_z/{rid}"] = float(np.mean(chose))
     for kind in (

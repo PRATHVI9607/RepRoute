@@ -2,15 +2,45 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from itertools import product
 from typing import ClassVar
 
 import numpy as np
+import numpy.typing as npt
 
+from kai.certify.crc import escalation_threshold
 from kai.contracts.frame import OVERHEAD_BYTES
 from kai.select.base import Decision, Mission, Truth, Window, ladder, send_anyway
 from kai.select.cost import Bool, CostModel, OverheadKind, State
+
+
+def choose_r_star(
+    s_pt: npt.NDArray[np.float64],
+    d_pt: Bool,
+    cost: npt.NDArray[np.float64],
+    raw_extra_cost: float,
+    alpha: float,
+    candidates: Sequence[int],
+) -> int:
+    """M1: pick the cheap rep r* on ptrain only (it takes no calib/test arrays, so r* is fixed
+    before calibration and the CRC bound on escalation has no multiplicity).
+
+    For each candidate k (never 0) λ_k = escalation_threshold on ptrain column k, expected cost =
+    cost[k] + mean(s_pt[:, k] > λ_k) * raw_extra_cost. Ties go to the lower index.
+    """
+    best, best_cost = -1, np.inf
+    for k in sorted(set(candidates)):
+        if k == 0:
+            raise ValueError("raw (0) cannot be a cheap-rep candidate")
+        lam = escalation_threshold(1.0 - s_pt[:, k], d_pt[:, k], alpha)
+        total = float(cost[k] + np.mean(s_pt[:, k] > lam) * raw_extra_cost)
+        if total < best_cost:
+            best, best_cost = k, total
+    if best < 0:
+        raise ValueError("every candidate has infinite expected cost (raw re-send cost is inf?)")
+    return best
 
 
 @dataclass

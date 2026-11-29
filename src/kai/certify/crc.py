@@ -139,3 +139,36 @@ def group_crc_threshold(m: F64, groups: npt.NDArray[np.generic], alpha: float) -
     if np.isinf(m_s[k]):
         return ALL
     return float(min(np.nextafter(m_s[k], -np.inf), ALL))
+
+
+def escalation_threshold(
+    margin: F64, d: Bool, alpha: float, groups: npt.NDArray[np.generic] | None = None
+) -> float:
+    """λ̂ for escalate-to-raw on the cheap rep's cloud-head confidence (M1).
+
+    Score s = 1 - margin, margin = top1 - top2 softmax probability in [0, 1]. A window escalates
+    to raw iff s > λ̂ (`escalate_mask`); raw never disagrees with itself (d_raw = 0). The loss
+    L_i(λ) = 1{d_i ∧ s_i ≤ λ} is non-decreasing in λ, so this is the V0 loss with one candidate
+    representation and the CRC argument applies: E[L(x_new; λ̂)] ≤ α for exchangeable windows
+    (expected bound, not per fold, no multiplicity as long as the cheap rep was fixed on ptrain).
+    With `groups` the group CRC (one exchangeable sample per unit) is used; it needs at least
+    ⌈1/α⌉ - 1 units, otherwise λ̂ = RAW_ONLY and every window escalates.
+    Ties s_i = λ̂ cannot occur for a loss window (λ̂ sits just below its m_i), and a non-loss
+    window at s = λ̂ is kept on the cheap rep, which is what the loss definition assumes.
+    A raw fetch that misses the deadline is an SLO event, outside this certificate.
+    """
+    if np.isnan(margin).any():
+        raise ValueError("NaN margin: escalation calibration would be anti-conservative")
+    s = 1.0 - margin
+    scores = np.column_stack([np.zeros_like(s), s])
+    dmat = np.column_stack([np.zeros_like(d, dtype=bool), d])
+    m = first_loss_threshold(scores, dmat)
+    if groups is None:
+        return crc_threshold(m, alpha)
+    return group_crc_threshold(m, groups, alpha)
+
+
+def escalate_mask(margin: F64, lam: float) -> Bool:
+    """True where the window is re-sent as raw: s = 1 - margin > λ̂."""
+    out: Bool = (1.0 - margin) > lam
+    return out

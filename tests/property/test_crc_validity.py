@@ -160,3 +160,21 @@ def test_cascade_union_keeps_the_guarantee_and_the_free_set_is_always_safe() -> 
     assert np.mean(worst) <= alpha + tolerance(alpha, worst)
     assert np.mean(free_sizes) > 1  # it certifies something for free ...
     assert np.mean(gain) > 0  # ... and the per-window part adds to it
+
+
+def test_escalation_expected_loss_within_alpha() -> None:
+    """M1: mean test loss of the escalation λ̂ over iid draws is ≤ α + 3·SE."""
+    rng = np.random.default_rng(11)
+    alpha, n, reps = 0.1, 100, 600
+
+    def draw(m: int) -> tuple[np.ndarray, np.ndarray]:
+        margin = rng.random(m)
+        return margin, rng.random(m) < 0.5 * (1 - margin)
+
+    losses = np.empty(reps)
+    for i in range(reps):
+        margin, d = draw(n)
+        lam = crc.escalation_threshold(margin, d, alpha)
+        tm, td = draw(2000)
+        losses[i] = float((td & ~crc.escalate_mask(tm, lam)).mean())
+    assert losses.mean() <= alpha + 3 * losses.std(ddof=1) / np.sqrt(reps)
