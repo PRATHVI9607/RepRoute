@@ -56,6 +56,7 @@ def test_writer_refuses_nan(tmp_path: Path) -> None:
     # pydantic json-mode dump turns NaN into null before json sees it, so test the raw writer
     with pytest.raises(ValueError, match="Out of range"):
         w._write({"x": float("nan")})
+    w.close(complete=False)
 
 
 def test_run_edge_trace_arg_validation(tmp_path: Path) -> None:
