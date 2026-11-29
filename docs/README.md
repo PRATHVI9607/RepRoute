@@ -23,7 +23,8 @@
 | [presentation.md](presentation.md) | the presentation text (project pitch, SDG 9 framing) |
 | [REVIEW.md](REVIEW.md) | the review contract: invariants every code review checks |
 | [dashboard/](dashboard/) | progress notes and metric definitions for the research dashboards (`backend/`, `frontend/`) |
-| [screenshots/](screenshots/) | datasets, representations, selector output and real terminal captures |
+| [screenshots/](screenshots/) | datasets, representations, selector output and real terminal captures; [selected/](screenshots/selected/) holds the picks for the presentation |
+| [datasets-screening.docx](datasets-screening.docx) | team note "RepRoute: New Datasets and Screening Script" (2026-10-28), source of `scripts/screen_dataset.py` |
 
 ## Decision records
 
