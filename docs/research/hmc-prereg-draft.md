@@ -49,6 +49,9 @@ change it. Any change is post-selection and must say so.
 candidates' `ptrain` scores.
 
 **[OPEN] at freezing.**
-1. k for S-H3′, and the S-H3′ thresholds.
+1. k for S-H3′, and the S-H3′ thresholds. **Settled 2026-11-29 by the user: keep the draft**
+   (k = 10, (a) ≥ 0.20, (b) ≥ 0.10). Seen at that time: the reduced E3k (exploratory, k = 1, 10,
+   100, one fold, Paderborn, Sleep-EDF, Icentia), where neither `kai_s1_v0` nor
+   `kai_s1_v0_classical` was cheaper than b14 on feasible cells. Nothing was changed after seeing it.
 2. A statement of what the remaining ADR 0028 runs showed, written before freezing.
 3. The `theory-reviewer` pass over every sentence that states a guarantee.
