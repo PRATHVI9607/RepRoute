@@ -69,6 +69,6 @@ candidates' `ptrain` scores.
    from the plan is not added. S-H6 was designed after seeing all eight datasets (ADR 0030); its
    addition enlarges the Holm family from 3 to 4 (less power for S-H3′, S-H2a, S-H5) and was
    decided after those results.
-5. Before freezing: implement and test an E3 policy `kai_esc_group` that replays, per fold, the
+5. **Done 2026-12-01 (`b455567`, ADR 0030 addendum).** Before freezing: implement and test an E3 policy `kai_esc_group` that replays, per fold, the
    same r* and group-CRC λ̂ as E2 `esc_group`, plus an ADR 0030 addendum. Folds where λ̂ = RAW_ONLY
    enter (a) with their all-escalate cost and are not dropped.
