@@ -46,7 +46,7 @@ reports. Paderborn, Icentia11k and Sleep-EDF reports carry stale banners for som
 
 | # | Method | Fixes | Guarantee kept | Effort | Needs |
 |---|---|---|---|---|---|
-| M1 | **Escalation to raw on the cloud head's confidence.** ptrain fixes the cheap representation r* (per link regime, regime chosen from exogenous state only); calib sets τ by CRC (or group CRC where ≥ 19 units) on loss 1{d_r* ∧ margin ≥ τ}, monotone in τ; windows with margin < τ are re-sent as raw (d = 0). Escalation goes to **raw only** (escalating to another r breaks monotonicity). A raw fetch that misses the deadline is an uncertified decision (SLO event). | D3 | V0-type expected bound, no multiplicity (r* fixed on ptrain). The LTT variant over a (r, τ) grid would change it to PAC with iid windows (Bonferroni over r, fixed sequence over τ) — not planned | L | per-rep head margins in the Disagreement Table (fold rebuild), escalation in DES first, then runtime/cloud (one extra round trip), ADR + theory review |
+| M1 | **Escalation to raw on the cloud head's confidence.** ptrain fixes the cheap representation r* (per link regime, regime chosen from exogenous state only); calib sets τ by CRC (or group CRC where ≥ ⌈1/α⌉ − 1 calib units: 49, 19, 9 at α 0.02, 0.05, 0.10) on loss 1{d_r* ∧ margin ≥ τ}, monotone in τ; windows with margin < τ are re-sent as raw (d = 0). Escalation goes to **raw only** (escalating to another r breaks monotonicity). A raw fetch that misses the deadline is an uncertified decision (SLO event). | D3 | V0-type expected bound, no multiplicity (r* fixed on ptrain). The LTT variant over a (r, τ) grid would change it to PAC with iid windows (Bonferroni over r, fixed sequence over τ) — not planned | L | per-rep head margins in the Disagreement Table (fold rebuild), escalation in DES first, then runtime/cloud (one extra round trip), ADR + theory review |
 | M2 | **Group CRC (ADR 0020) as the certificate where units allow.** The 1/N_unit weighting of hierarchical CP is exactly `group_crc_threshold`: it bounds a new unit's mean loss (= a random window of a new unit), with slack 1/(n_units + 1). | D2 | yes, under exchangeable units within a class stratum | S | ≥ 19 calibration units at α = 0.05 (PTB-XL, Icentia11k; HMC to be counted before freezing; not the bearing datasets, HAR or Sleep-EDF); E2 must report `risk_unit_mean`, the quantity it bounds |
 | M3 | **Unit-grouped cross-validation CRC.** Reuse ptrain and calib across K unit-grouped folds instead of one split. | D1 variance | expected risk up to the CV-CRC slack, for the per-fold predictors; needs iid units, whole-unit folds, unit-mean loss, no tuning on the CV folds | M | `certify/` change, ADR |
 | M4 | **Evaluation with power.** (a) Descriptive random-effects summary of (risk − α) across the 8 datasets and their folds; (b) for HMC, 10 subject folds instead of 5 (gain mostly from df: t crit 2.13 → 1.83; modest), the fold t-test stays the single primary test. | D1 | n/a (reporting) | S | a script over `summary.json`; a pre-registration change before freezing |
@@ -79,3 +79,28 @@ conformal alignment — Huang, Park, Paoletti, Simeone, arXiv 2510.17543.
   of record.
 - It does not count `folds within α` as evidence of the guarantee (descriptive only).
 - It does not compare against B4 as if B4 were certified.
+
+## 5. M1 results (exploratory, 2026-12-01; theory-reviewed)
+
+Designed after the results of all eight datasets were seen (ADR 0030). r* is fixed on ptrain;
+λ̂ is set by CRC on calib. Sources: `experiments/e3/by_policy.csv` and
+`transfer/{har,hust,uored,sleepedf}/experiments/e3/by_policy.csv` (preset `metered_cellular`,
+pooled over cells and α), E2 tables in the `docs/research/results-*.md` reports.
+
+- **Cost.** `kai_esc` cost 1.00, 0.68, 0.33, 0.39 and 0.84 times the uncertified B4 on
+  Paderborn, HAR, HUST, UORED and Sleep-EDF, and 0.23–0.90 times Kai V0. Edge inference (b14)
+  was cheaper on all five. `kai_esc` ran on every fold (15, 5, 5, 5, 5).
+- **No guarantee.** `kai_esc` uses window-level CRC, which gives no guarantee on leave-units-out
+  folds (it has V0's status). Its certified disagreement rate exceeded α at α = 0.02 on HAR,
+  HUST, UORED and Sleep-EDF, and at α = 0.10 on Sleep-EDF (0.115; E2 gives 0.112, so this is
+  calibration, not the simulator).
+- **Unit-level variant.** `esc_group` was feasible (≥ ⌈1/α⌉ − 1 calib units) only on Sleep-EDF at
+  α = 0.10: risk 0.039, 5/5 folds within α (descriptive), escalation rate 0.44. Elsewhere it
+  escalates every window.
+- **Not comparable.** E2 `uplink_frame_bytes_vs_raw` (esc, counts frame overhead) and
+  `bytes_vs_raw` (V0, payload only) are different quantities; do not set them side by side.
+  Compare `risk_sent`, not `risk_certified_joint`, against B4.
+- **Open.** E3 risk is above E2 risk at α = 0.02 on HUST (0.0232 vs 0.0192) and UORED
+  (0.0238 vs 0.0199), although the simulator can only remove losses; likely the `spread`
+  subsample. Check before quoting.
+- These results motivate arm A2 of the HMC pre-registration. They confirm nothing.

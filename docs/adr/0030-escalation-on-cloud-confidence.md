@@ -16,7 +16,7 @@ extra to compute.
 
 ## Decision
 
-- **Policy `esc` / `esc_group` (E2 variants; `kai_esc` once it runs in E3).** The edge sends one cheap representation r*. The cloud runs r*'s head.
+- **Policy `esc` / `esc_group` (E2 variants) and `kai_esc` (E3).** `kai_esc` is plain `esc`: it has V0's status and no guarantee on leave-units-out folds; E3 has no group variant. The edge sends one cheap representation r*. The cloud runs r*'s head.
   If the score s = 1 − margin exceeds a calibrated λ̂, the cloud asks for the window again and the
   edge re-sends it **as raw**, and f_raw decides it. Otherwise r*'s decision stands.
 - **Raw only.** Escalation goes to raw, never to another representation. With raw, d = 0 and the
@@ -28,7 +28,7 @@ extra to compute.
   multiple-testing correction is needed (`policies.choose_r_star`).
 - **Calibration.** λ̂ comes from the existing V0 machinery on the two-column menu {raw, r*}
   (`crc.escalation_threshold`: `first_loss_threshold` then `crc_threshold`). The group-CRC variant
-  (ADR 0020) is used where calib has at least ⌈1/α⌉ − 1 units; with fewer, λ̂ = RAW_ONLY and every
+  (ADR 0020), E2 only, is feasible where calib has at least ⌈1/α⌉ − 1 units; with fewer, λ̂ = RAW_ONLY and every
   window escalates (the E2 row is still written, so fold means cover every fold).
 - **Guarantee.** `esc_group`, under exchangeable units: E[mean over a new unit's windows of
   d_{r*} · 1{s ≤ λ̂}] ≤ α, the quantity E2 reports as `risk_unit_mean`. Plain `esc` is valid only
