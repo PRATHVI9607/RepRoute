@@ -344,13 +344,16 @@ def slow_edge_section() -> list[str]:
     return out
 
 
-# S-H3′ slow edge as in the HMC draft (docs/research/hmc-prereg-draft.md): stored run `e3_k10`, cells
-# feasible for each pair. shortcut: SHHS pre-registered S-H3′ over the FULL grid of `e3_slow10`
-# instead; add that source before an SHHS run.
+# S-H3′ slow edge. HMC (docs/research/hmc-prereg-draft.md): stored run `e3_k10`, cells feasible for
+# each pair. SHHS (docs/research/hypotheses.md): the FULL grid of `e3_slow10`.
 CONF_K = 10.0
 CONFIRMATORY = ("hmc", "shhs")  # dataset ids with a confirmatory pre-registration
 CONF_FOLDS = 5  # every fold enters every confirmatory test
 CONF_ALPHAS = (0.02, 0.05, 0.10)
+ESC_ALPHA = {
+    "hmc": 0.05,
+    "shhs": 0.02,
+}  # S-H6 level: SHHS by user decision 2026-12-01; HMC per its draft
 
 
 def _ni_p(v0: pd.DataFrame) -> float:
@@ -361,14 +364,63 @@ def _ni_p(v0: pd.DataFrame) -> float:
     )
 
 
-def confirmatory_section(dataset: str, ratio: float = float("nan")) -> list[str]:
-    """Confirmatory S-H3′ (k = CONF_K, feasible cells per pair), S-H2a and S-H5 with their Holm
-    family, as defined in the HMC draft (not the SHHS S-H3′, see CONF_K). Empty unless a source summary exists; a hypothesis
-    with a missing summary or fold is "incomplete" and has no verdict. N–B is a sensitivity only."""
+def _frame(name: str) -> pd.DataFrame | None:
+    path = work() / "experiments" / name / "results.parquet"
+    return pd.read_parquet(path) if path.exists() else None
+
+
+def _slow_full_grid(frame: pd.DataFrame) -> list[tuple[np.ndarray, float]] | None:
+    """SHHS S-H3′ per-fold `1 − total_Kai / total_ref` over the full grid of `e3_slow10`, for B4
+    (≥ 0.20) and b14 (≥ 0.10). The summary of that run keeps only the fold mean of the totals, not
+    per-fold values, so they are recomputed from its stored rows. None if a policy is missing,
+    folds ≠ CONF_FOLDS, or the policies do not cover the same cells in every fold."""
+    names = ("kai_s1_v0", "b4_best_single", "b14_edge_inference")
+    if not set(names) <= set(frame.policy):
+        return None
+    sub = frame[frame.policy.isin(names)]
+    if sub.fold.nunique() != CONF_FOLDS or sub.groupby(["fold", "policy"]).size().nunique() != 1:
+        return None
+    tot = sub.pivot_table(index="fold", columns="policy", values="cost", aggfunc="sum")
+    if (
+        tot[list(names)].isna().any().any()
+        or (tot[["b4_best_single", "b14_edge_inference"]] <= 0).any().any()
+    ):
+        return None
+    return [
+        ((1.0 - tot["kai_s1_v0"] / tot[ref]).to_numpy(float), thr)
+        for ref, thr in (("b4_best_single", 0.20), ("b14_edge_inference", 0.10))
+    ]
+
+
+def _esc_group_vs_b4(frame: pd.DataFrame, alpha: float) -> np.ndarray | None:
+    """S-H6 (a): per-fold `1 − total_A2 / total_B4` at the S-H6 α over the cells feasible for both
+    (edge utilisation < 1), computed with `feasible_reduction` (the function behind c_summary).
+    c_summary itself compares only `C_OURS` and pools the α of the grid, so it cannot give this."""
+    from kai.bench.experiments import feasible_reduction
+
+    f = frame[np.isclose(frame.alpha, alpha)]
+    if not {"kai_esc_group", "b4_best_single"} <= set(f.policy):
+        return None
+    r = feasible_reduction(f, "kai_esc_group", "b4_best_single")
+    return (
+        np.asarray(r["per_fold"], float)
+        if not r["missing_folds"] and len(r["per_fold"]) == CONF_FOLDS
+        else None
+    )
+
+
+def confirmatory_section(
+    dataset: str, ratio: float = float("nan"), dataset_id: str = "hmc"
+) -> list[str]:
+    """Confirmatory S-H3′, S-H2a, S-H5 and S-H6 with their Holm family. S-H3′ is dataset-specific:
+    HMC from `e3_k10` (feasible cells per pair), SHHS over the full grid of `e3_slow10`. Empty
+    unless a source exists; a hypothesis with a missing summary or fold is "incomplete" and has no
+    verdict. N–B is a sensitivity only."""
+    shhs = dataset_id.split("-", maxsplit=1)[0] == "shhs"
     kname = f"e3_k{CONF_K:g}"
-    e3k, e2, e5 = load(kname), load("e2"), load("e5")
+    e3k, e2, e5, e3 = load(kname), load("e2"), load("e5"), load("e3")
     e2_path = work() / "experiments" / "e2" / "results.parquet"
-    if not (e3k or e2 or e5):
+    if not (e3k or e2 or e5 or e3 or _frame("e3_slow10") is not None):
         return []
 
     def test(parts: list[tuple[np.ndarray, float, bool]]) -> tuple[bool, float, float]:
@@ -378,17 +430,28 @@ def confirmatory_section(dataset: str, ratio: float = float("nan")) -> list[str]
         nbp = max(stats.nb_corrected_one_sided_p(v, t, ratio, greater=g) for v, t, g in parts)
         return met, p, nbp
 
-    res: dict[str, tuple[bool, float, float] | None] = dict.fromkeys(("S-H3′", "S-H2a", "S-H5"))
+    res: dict[str, tuple[bool, float, float] | None] = dict.fromkeys(
+        ("S-H3′", "S-H2a", "S-H5", "S-H6")
+    )
     s3 = e3k or {}
-    # B4 and b14 come from c_summary's own feasible-cell comparisons
-    refs = (("b4", 0.20), ("b14", 0.10))
-    vals = [s3.get(f"cmp/kai_s1_v0/vs_{r}/per_fold") for r, _ in refs]
-    if all(v is not None and len(v) == CONF_FOLDS for v in vals) and not any(
-        s3.get(f"cmp/kai_s1_v0/vs_{r}/missing_folds") for r, _ in refs
-    ):
-        res["S-H3′"] = test(
-            [(np.asarray(v, float), thr, True) for v, (_, thr) in zip(vals, refs, strict=True)]
-        )
+    if shhs:
+        slow = _frame("e3_slow10")
+        parts = None if slow is None else _slow_full_grid(slow)
+        if parts is not None:
+            res["S-H3′"] = test([(v, thr, True) for v, thr in parts])
+    else:
+        # B4 and b14 come from c_summary's own feasible-cell comparisons
+        refs = (("b4", 0.20), ("b14", 0.10))
+        vals = [s3.get(f"cmp/kai_s1_v0/vs_{r}/per_fold") for r, _ in refs]
+        if all(v is not None and len(v) == CONF_FOLDS for v in vals) and not any(
+            s3.get(f"cmp/kai_s1_v0/vs_{r}/missing_folds") for r, _ in refs
+        ):
+            res["S-H3′"] = test(
+                [(np.asarray(v, float), thr, True) for v, (_, thr) in zip(vals, refs, strict=True)]
+            )
+    e3f = _frame("e3") if e3 is not None else None
+    a_esc = ESC_ALPHA["shhs" if shhs else "hmc"]
+    a6 = None if e3f is None else _esc_group_vs_b4(e3f, a_esc)
     if e2 is not None and e2_path.exists():
         v0 = pd.read_parquet(e2_path)
         v0 = v0[v0.variant == "v0"]
@@ -396,6 +459,12 @@ def confirmatory_section(dataset: str, ratio: float = float("nan")) -> list[str]
         if set(groups) == set(CONF_ALPHAS) and all(len(v) == CONF_FOLDS for v in groups.values()):
             met, _, nbp = test([(v, a + NI_MARGIN, False) for a, v in groups.items()])
             res["S-H2a"] = (met, _ni_p(v0), nbp)  # same p as the ADR 0022 line
+    if a6 is not None and e2 is not None and e2_path.exists():
+        g = pd.read_parquet(e2_path)
+        g = g[(g.variant == "esc_group") & np.isclose(g.alpha, a_esc)]
+        b6 = g.get("risk_unit_mean", pd.Series(dtype=float)).to_numpy(float)
+        if len(b6) == CONF_FOLDS and g.fold.nunique() == CONF_FOLDS:
+            res["S-H6"] = test([(a6, 0.20, True), (b6, a_esc + NI_MARGIN, False)])
     h5 = ((e5 or {}).get("per_fold") or {}).get("H5")
     if h5 is not None and len(h5) == CONF_FOLDS:
         res["S-H5"] = test([(np.asarray(h5, float), 0.10, True)])
@@ -415,10 +484,19 @@ def confirmatory_section(dataset: str, ratio: float = float("nan")) -> list[str]
     return [
         f"## Confirmatory family — {dataset}",
         "",
-        f"S-H3′ as in the HMC pre-registration (k = {CONF_K:g}, source `{kname}`, `kai_s1_v0` vs B4 ≥ 0.20 and vs "
-        "b14 ≥ 0.10, each on the cells feasible for that pair), S-H2a (V0 safe-set risk < α + "
-        f"{NI_MARGIN:g}, α ∈ {{0.02, 0.05, 0.10}}) and S-H5 (E5, ≥ 0.10); one-sided t over "
-        f"{CONF_FOLDS} folds, p = max over components, Holm at 0.05 within this dataset. "
+        (
+            "S-H3′ over the full grid of `e3_slow10` (10× edge; `kai_s1_v0` vs B4 ≥ 0.20 and vs b14 ≥ 0.10, "
+            "per fold, totals over every cell)"
+            if shhs
+            else f"S-H3′ as in the HMC pre-registration (k = {CONF_K:g}, source `{kname}`, `kai_s1_v0` vs B4 ≥ 0.20 "
+            "and vs b14 ≥ 0.10, each on the cells feasible for that pair)"
+        )
+        + ", S-H2a (V0 safe-set risk < α + "
+        f"{NI_MARGIN:g}, α ∈ {{0.02, 0.05, 0.10}}), S-H5 (E5, ≥ 0.10) and S-H6 (`kai_esc_group` at α = {a_esc:g}: "
+        "(a) 1 − total_A2 / total_B4 ≥ 0.20 from `e3` on the cells feasible for both, (b) E2 `risk_unit_mean` "
+        f"< {a_esc:g} + {NI_MARGIN:g}; certified decisions only, agreement with f_raw, not accuracy; expected "
+        f"bound under exchangeable {'participants' if shhs else 'subjects'}); one-sided t over "
+        f"{CONF_FOLDS} folds, p = max over components, Holm at 0.05 within this dataset (family of 4). "
         "Supported = threshold met and Holm-adjusted p < 0.05. The N–B p is a sensitivity column, "
         "not used for the verdict. A missing fold or summary gives no verdict for the family.",
         "",
@@ -1072,7 +1150,7 @@ def main(out: Path = OUT, dataset: str = "Paderborn", dataset_id: str = "") -> N
 
     lines += slow_edge_section()
     if (dataset_id or work_dataset_id()).split("-")[0] in CONFIRMATORY:
-        lines += confirmatory_section(dataset, ratio)
+        lines += confirmatory_section(dataset, ratio, dataset_id or work_dataset_id())
 
     if e["e4"]:
         s = e["e4"]

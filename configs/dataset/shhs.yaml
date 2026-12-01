@@ -1,0 +1,7 @@
+# SHHS visit 1, EEG C4-A1 (125 Hz → 102.4 Hz), W / N1 / N2 / N3 / REM (confirmatory dataset, pre-registration 2026-11-10); paths relative to KAI_WORK=transfer/shhs
+id: shhs-v1
+windows: data/processed/shhs.npz
+splits_dir: data/splits
+folds_dir: artifacts/folds
+f_raw: wave  # as sleepedf; select_reference decides by inner CV on training participants only
+bottleneck: generic

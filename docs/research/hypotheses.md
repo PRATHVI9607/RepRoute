@@ -78,6 +78,7 @@ looks pre-registered that was not.
 | 2026-10-14 | Simulator: timings measured at each node's duty cycle; a calibrated per-frame runtime overhead in the cost model; three measured 4G trace classes added to the grid (972 → 1296 cells); policies `kai_s1_v0_static` (exploratory) and a single-threshold `kai_s1_v1` added, the former `kai_s1_v1` renamed `kai_s1_v1_per_rep` ([ADR 0008](../adr/0008-simulator-timing-static-certificate-traces.md)) | The 32-sensor cells were charged cold-start timings that do not apply to a node that is never idle; real latency under load was 40 % above the model; the cellular traces were all synthetic | **All results of the 2026-10-14 morning run**, including H3 at −560 %. No hypothesis, metric or threshold changed; H1 and H3 are evaluated on the larger grid |
 | 2026-10-14 | Implementation bug fixed: the scenario-grid workload is spread over the whole test partition instead of its first 1200 windows (one healthy bearing per fold); H1's count no longer labels empty cells as raw; folds with a zero reference total are left out of a reduction ([ADR 0010](../adr/0010-code-audit-fixes.md)) | A code audit | **All E3 / E5 / E7 results so far**, which are invalid and are not quoted. No definition or threshold changed |
 | 2026-10-15 | Cascade selector `kai_s1_cascade` and certificate row `v0_cascade` added, exploratory ([ADR 0011](../adr/0011-cascade-selector.md)); the CPU-priced preset re-run on all 15 folds | The per-window and the static certificate each win in one pricing regime | **All results after ADR 0010.** No hypothesis, metric or threshold changed |
+| 2026-12-01 | SHHS: 1000 participants × at most 300 epochs per night; split seed stated; S-H6 at α = 0.02 added to the SHHS Holm family ([ADR 0032](../adr/0032-shhs-amendment.md)) | Compute (RAM); arm A2; the cost derivation in ADR 0032 | NSRR file listing and one EDF header of SHHS; for the other datasets, the list in the SHHS amendment below |
 
 ## SHHS confirmatory pre-registration (2026-11-10)
 
@@ -141,3 +142,45 @@ verdict above.
 **Implementation before download.** An SHHS loader (EDF + NSRR XML) beside the Sleep-EDF one, and a
 report section that computes S-H3′, S-H2a and S-H5 with this Holm family. Both are tested on
 synthetic files only.
+
+### Amendment of 2026-12-01 (ADR 0032; before any SHHS signal or annotation file is downloaded)
+
+NSRR access was granted on 2026-12-01. Before this amendment only the SHHS file listing and one EDF
+header (256 bytes, to test the token) were fetched; no signal or annotation was read. The reasons and
+the cost derivation are in [ADR 0032](../adr/0032-shhs-amendment.md). Everything not named here is
+unchanged.
+
+1. **Epochs per night.** The 1000 participants are drawn as above. Per night, after stage mapping,
+   dropping movement and unscored epochs and the wake margin, at most 300 epochs are kept:
+   `np.sort(np.random.default_rng([0, int(nsrrid)]).choice(n_kept, 300, replace=False))` when
+   n_kept > 300, else all. Reason: RAM. Sleep-EDF's 153 nights gave 195,469 windows; 1000 full nights
+   would give roughly 1 M (estimated, not measured), more than the 15 GB of the only machine holds
+   through fold building. The unit of every test and of group CRC stays the participant, so the number
+   of units is unchanged; each participant's mean is estimated from at most 300 windows.
+2. **Splits.** `make_l1_splits(strata, id, seed=20261012, n_folds=5, n_repeats=1)` with one stratum and
+   the defaults `f_calib` = `f_ptrain` = 0.25 of `src/kai/data/splits.py` (the citation of
+   `configs/dataset/sleepedf.yaml` above for these fractions was wrong). With 1000 usable nights each
+   fold has 200 test, 200 `calib`, 200 `ptrain` and 400 training participants; `calib` stays ≥ 49
+   (group CRC at α = 0.02) while ≥ 245 nights remain.
+3. **S-H3′ source.** S-H3′ stays as frozen: the full 1296-cell grid of `e3_slow10` (`e3s_slow_edge`),
+   not the feasible-cell `e3_k10` comparison used for the HMC draft (ADR 0028 §2 does not apply to SHHS).
+4. **S-H6 added, at α = 0.02.** The HMC-draft row (`docs/research/hmc-prereg-draft.md`, S-H6), with
+   participants for subjects and α = 0.02 instead of 0.05:
+
+| ID | Statement | Metric and test | Threshold |
+|---|---|---|---|
+| **S-H6** Escalation (arm A2, ADR 0030) | Kai with unit-level escalation to raw (`kai_esc_group`: r* fixed on `ptrain`, λ̂ by group CRC over `calib` participants) is cheaper than the best single representation and, in expectation over calibration draws under exchangeable participants, keeps E[`risk_unit_mean`] within α + 0.01 (non-inferiority, ADR 0022), at α = 0.02. This covers certified decisions only, measured as agreement with f_raw, not accuracy. | (a) `1 − total_A2 / total_B4` per fold, from `kai exp e3` (laptop edge timings, preset `metered_cellular`, grid of `configs/scenario/grid.yaml`) at α = 0.02, over the cells feasible for both policies (`c_summary`); (b) E2 `esc_group` mean over test participants of each participant's mean d_{r*} · 1{s ≤ λ̂} (`risk_unit_mean`) at α = 0.02, one-sided test that the fold mean is below α + 0.01 (ADR 0022 margin). Intersection–union: p = max(p_a, p_b). E3 risk (window-level, `spread`-weighted) is not used for S-H6. | (a) ≥ 0.20 and (b) mean ≤ 0.03 (the absolute ADR 0022 margin is 50 % of α here; passing (b) does not show risk ≤ α) |
+
+   **Chosen after seeing other datasets.** The user settled α = 0.05 for the HMC draft. α = 0.02 was
+   chosen for SHHS (user, 2026-12-01) after seeing, on other datasets, that `kai_esc` costs no less than B4 at α = 0.05 and 0.10
+   (exactly B4 except Sleep-EDF at α = 0.10: 1.168 × B4) and less only at α = 0.02 (mostly `kai_esc`;
+   `kai_esc_group` only on Icentia11k). ADR 0032 gives the argument and the numbers. Also seen before this amendment: everything listed in [OPEN] item 4 of the HMC draft;
+   the E3 rows of `kai_esc_group` on PTB-XL and Icentia11k (cost 0.35 and 0.86 × B4, pooled over cells,
+   α and folds); their E2 `esc_group` tables (α = 0.05 unit-mean risk 0.0284 and 0.0199; PTB-XL
+   α = 0.02: 0.0205, 3/5 folds within α, descriptive). These are exploratory numbers on other
+   modalities, not S-H6 values on SHHS. S-H6's form and its (a) threshold were settled before these
+   runs (HMC draft item 4); only α, and with it the (b) threshold α + 0.01, changed.
+5. **Holm family** {S-H3′, S-H2a, S-H5, S-H6}, family-wise 0.05, within SHHS only. The added
+   hypothesis lowers the power of the other three.
+6. **Reported, not tested (added).** `kai_esc`, S-H6 at α = 0.05 and 0.10, and `kai_s1_v0_edge`
+   (ADR 0031, exploratory). HMC is not downloaded while SHHS runs; its draft stays a draft.

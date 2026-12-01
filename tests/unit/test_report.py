@@ -220,11 +220,35 @@ def test_stale_summaries_are_those_older_than_e1(tmp_path, monkeypatch) -> None:
     assert report.stale_summaries() == []
 
 
-def _conf_work(tmp_path, *, b4=0.30, b14=0.20, risks=None, h5=0.20, folds=5, e5=True) -> None:
-    """Synthetic E3 k = 10, E2 and E5 outputs; per-fold values jitter around the given means."""
+def _e3_frame(
+    kai: str, refs: dict[str, float], folds: int = 5, alpha: float = 0.05
+) -> pd.DataFrame:
+    """E3-like rows, 2 cells x `folds`: `kai` costs 100 per cell, policy r costs
+    100 / (1 - refs[r] - jitter), so the per-fold reduction vs r is refs[r] + jitter."""
+    jit = [-0.01, -0.005, 0.0, 0.005, 0.01]
+    rows = []
+    for i in range(folds):
+        for cell in range(2):
+            for pol, red in {kai: None, **refs}.items():
+                c = 100.0 if red is None else 100.0 / (1.0 - red - jit[i])
+                rows.append(
+                    {"policy": pol, "fold": f"f{i}", "link": "l", "bandwidth_bps": 1.0,
+                     "deadline_ms": 1.0, "load": 0.1 * cell, "n_sensors": 1, "alpha": alpha,
+                     "edge_util": 0.5, "cost": c, "cost_cap5": c, "cost_cap20": c,
+                     "cost_energy_cpu": 0.0}
+                )  # fmt: skip
+    return pd.DataFrame(rows)
+
+
+def _conf_work(
+    tmp_path, *, b4=0.30, b14=0.20, risks=None, h5=0.20, folds=5, e5=True,
+    slow=None, a6=0.30, r6=0.055, e3=True, e2_esc=True, esc_alpha=0.05,
+) -> None:  # fmt: skip
+    """Synthetic E3 k = 10 (HMC) or e3_slow10 (SHHS, when `slow` = (b4, b14) reductions), E2, E5
+    and E3-esc outputs; per-fold values jitter around the given means."""
     jit = np.array([-0.01, -0.005, 0.0, 0.005, 0.01])
     exp = tmp_path / "experiments"
-    for name in ("e3_k10", "e2", "e5"):
+    for name in ("e3_k10", "e2", "e5", "e3", "e3_slow10"):
         (exp / name).mkdir(parents=True, exist_ok=True)
     c = {
         f"cmp/kai_s1_v0/vs_{r}/per_fold": (m + jit)[:folds].tolist()
@@ -238,7 +262,21 @@ def _conf_work(tmp_path, *, b4=0.30, b14=0.20, risks=None, h5=0.20, folds=5, e5=
         for a, m in risks.items()
         for i in range(5)
     ]
+    if e2_esc:
+        rows += [
+            {"variant": "esc_group", "alpha": esc_alpha, "fold": f"f{i}", "risk": 0.5,
+             "risk_unit_mean": r6 + 0.2 * jit[i]}
+            for i in range(5)
+        ]  # fmt: skip
     pd.DataFrame(rows).to_parquet(exp / "e2" / "results.parquet")
+    if e3:
+        (exp / "e3" / "summary.json").write_text("{}")
+        _e3_frame("kai_esc_group", {"b4_best_single": a6}, folds, esc_alpha).to_parquet(
+            exp / "e3" / "results.parquet"
+        )
+    if slow:
+        refs = {"b4_best_single": slow[0], "b14_edge_inference": slow[1]}
+        _e3_frame("kai_s1_v0", refs, folds).to_parquet(exp / "e3_slow10" / "results.parquet")
     if e5:
         (exp / "e5" / "summary.json").write_text(
             json.dumps({"per_fold": {"H5": (h5 + jit).tolist()}})
@@ -337,3 +375,75 @@ def test_parity_flips_lists_only_folds_with_flips(tmp_path, monkeypatch) -> None
     (tmp_path / "artifacts" / "folds" / "x" / "s0_r0f2").mkdir()
     (tmp_path / "artifacts" / "folds" / "x" / "s0_r0f2" / "metrics.json").write_text("{}")
     assert report.parity_flips() == [("x/s0_r0f1", 2.0)]
+
+
+def test_confirmatory_family_has_four_hypotheses_and_holm(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("KAI_WORK", str(tmp_path))
+    _conf_work(tmp_path)
+    text = "\n".join(report.confirmatory_section("HMC", 0.25))
+    v = _verdicts(text)
+    assert set(v) == {"S-H3′", "S-H2a", "S-H5", "S-H6"}
+    assert "family of 4" in text
+    rows = {
+        r.split("|")[1].strip(): r.split("|") for r in text.splitlines() if r.startswith("| S-H")
+    }
+    adj = report.stats.holm({h: float(c[3]) for h, c in rows.items()})
+    assert all(
+        abs(float(c[4]) - adj[h][0]) < 1e-3 * max(1.0, adj[h][0]) + 1e-6 for h, c in rows.items()
+    )
+
+
+def test_confirmatory_s_h6_supported_and_not(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("KAI_WORK", str(tmp_path))
+    _conf_work(tmp_path)
+    assert _verdicts("\n".join(report.confirmatory_section("HMC", 0.25)))["S-H6"] == "**supported**"
+    _conf_work(tmp_path, a6=0.10)  # (a) misses 0.20
+    assert _verdicts("\n".join(report.confirmatory_section("HMC", 0.25)))["S-H6"] == "not supported"
+    _conf_work(tmp_path, r6=0.08)  # (b) risk above 0.06
+    assert _verdicts("\n".join(report.confirmatory_section("HMC", 0.25)))["S-H6"] == "not supported"
+
+
+def test_confirmatory_s_h6_incomplete_without_folds_or_rows(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("KAI_WORK", str(tmp_path))
+    for kw in ({"folds": 4}, {"e2_esc": False}, {"e3": False}):
+        _conf_work(tmp_path, **kw)
+        if kw.get("e3") is False:
+            (tmp_path / "experiments" / "e3" / "summary.json").unlink(missing_ok=True)
+            (tmp_path / "experiments" / "e3" / "results.parquet").unlink(missing_ok=True)
+        text = "\n".join(report.confirmatory_section("HMC", 0.25))
+        assert _verdicts(text)["S-H6"] == "no verdict", kw
+        assert "**supported**" not in text
+
+
+def test_confirmatory_s_h6_alpha_is_per_dataset(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("KAI_WORK", str(tmp_path))
+    _conf_work(
+        tmp_path, slow=(0.4, 0.3), esc_alpha=0.02, r6=0.025
+    )  # SHHS: tested at 0.02, bound 0.03
+    text = "\n".join(report.confirmatory_section("SHHS", 0.25, "shhs-v1"))
+    assert _verdicts(text)["S-H6"] == "**supported**"
+    assert "at α = 0.02" in text
+    _conf_work(tmp_path, slow=(0.4, 0.3), esc_alpha=0.02, r6=0.045)  # above 0.03, below 0.06
+    assert (
+        _verdicts("\n".join(report.confirmatory_section("SHHS", 0.25, "shhs-v1")))["S-H6"]
+        == "not supported"
+    )
+    # HMC still reads alpha = 0.05: rows at 0.02 give no verdict
+    assert _verdicts("\n".join(report.confirmatory_section("HMC", 0.25)))["S-H6"] == "no verdict"
+
+
+def test_confirmatory_shhs_s_h3_uses_full_grid_of_e3_slow10(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("KAI_WORK", str(tmp_path))
+    _conf_work(
+        tmp_path, b4=-1.0, b14=-1.0, slow=(0.40, 0.30), esc_alpha=0.02, r6=0.025
+    )  # e3_k10 must be ignored
+    v = _verdicts("\n".join(report.confirmatory_section("SHHS", 0.25, "shhs-v1")))
+    assert v["S-H3′"] == "**supported**"
+    _conf_work(
+        tmp_path, slow=(0.10, 0.30), esc_alpha=0.02, r6=0.025
+    )  # (a) misses 0.20 on the full grid
+    v = _verdicts("\n".join(report.confirmatory_section("SHHS", 0.25, "shhs-v1")))
+    assert v["S-H3′"] == "not supported"
+    (tmp_path / "experiments" / "e3_slow10" / "results.parquet").unlink()
+    v = _verdicts("\n".join(report.confirmatory_section("SHHS", 0.25, "shhs-v1")))
+    assert v["S-H3′"] == "no verdict"
