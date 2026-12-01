@@ -101,6 +101,8 @@ pooled over cells and α), E2 tables in the `docs/research/results-*.md` reports
   `bytes_vs_raw` (V0, payload only) are different quantities; do not set them side by side.
   Compare `risk_sent`, not `risk_certified_joint`, against B4.
 - **Open.** E3 risk is above E2 risk at α = 0.02 on HUST (0.0232 vs 0.0192) and UORED
-  (0.0238 vs 0.0199), although the simulator can only remove losses; likely the `spread`
-  subsample. Check before quoting.
+  (0.0238 vs 0.0199), although the simulator can only remove losses. Cause: the E3 grid plays
+  `n_windows` = 1200 windows per cell, but the test partition holds 375 (HUST) and 612 (UORED)
+  windows, so `spread` repeats them unevenly (3 or 4 times on HUST, 1 or 2 on UORED). E3 risk is
+  that weighted mean, not E2's uniform one. Same for every policy; not a bug in the bound.
 - These results motivate arm A2 of the HMC pre-registration. They confirm nothing.
