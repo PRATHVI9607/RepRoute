@@ -58,3 +58,15 @@ extra to compute.
 - On datasets whose f_raw runs on a GPU (w2v), waveform representations get no margin on the CPU
   and are not r* candidates.
 - Needs a theory-reviewer pass before any result is quoted. Every number is exploratory.
+
+## Addendum 2026-12-01 — `kai_esc_group` in E3
+
+- E3 gains `kai_esc_group` (`evaluate.ESC_GROUP_POLICY`). Per fold it replays the same r* as
+  `kai_esc` (chosen on ptrain) and the group-CRC λ̂ of E2 `esc_group`
+  (`escalation_pick(..., group=True)`, units = calib subjects or bearings).
+- Where calib has fewer than ⌈1/α⌉ − 1 units, λ̂ = RAW_ONLY: every window escalates and the
+  policy keeps that all-escalate cost. The fold is not dropped.
+- It exists for arm A2 of the HMC pre-registration (S-H6). On the datasets already run it is
+  exploratory, like `kai_esc`. Its guarantee is the `esc_group` statement above. E3 reports cost;
+  the certificate endpoint uses E2 `risk_unit_mean`, not E3's window-level risk.
+- Existing policies, `kai_esc` included, are unchanged (`tests/unit/test_kai_esc_policy.py`).

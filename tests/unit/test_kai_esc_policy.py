@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import dataclasses
+
 import numpy as np
 import pytest
 from test_committee import _profiles, fold  # noqa: F401  (fixtures)
 
 from kai.bench import evaluate as ev
 from kai.bench.calibrate import Scored
+from kai.certify import crc
 from kai.certify.fit import fit_predictor
 from kai.contracts.schemas import EnergyModel, Prices
 from kai.select.cost import Overheads
@@ -64,3 +67,33 @@ def test_kai_esc_absent_without_windows_path(ctx, fold, monkeypatch) -> None:  #
     assert bare.esc is None
     assert ev.ESC_POLICY not in ev.policies(bare, _cell(), "fidelity_first")
     assert np.isfinite(ctx.esc_margin[:, 1:]).any()
+
+
+def test_kai_esc_group_is_offered_with_the_same_r_star(ctx) -> None:
+    assert ctx.esc_group is not None
+    assert ctx.esc_group[0.1][0] == ctx.esc[0.1][0]
+    assert ev.ESC_GROUP_POLICY in ev.policies(ctx, _cell(), "fidelity_first")
+    (row,) = ev.run_cell(ctx, _cell(), "fidelity_first", "main", 60, 0, (ev.ESC_GROUP_POLICY,))
+    assert 0.0 <= row["rate_escalated"] <= 1.0
+
+
+def test_kai_esc_group_escalates_everything_with_too_few_calib_units(ctx) -> None:
+    t = ctx.scored.table
+    assert len(np.unique(t.bearing_id[t.of("calib")])) < np.ceil(1 / 0.1) - 1
+    assert ctx.esc_group[0.1][1] == crc.RAW_ONLY
+    wl = ctx.workload(60, esc_alpha=0.1, esc_kind="group")
+    assert wl.escalate is not None
+    assert wl.escalate.all()
+
+
+def test_kai_esc_group_lambda_is_the_group_crc_on_calib(ctx) -> None:
+    t = ctx.scored.table
+    units = np.array([f"u{i}" for i in range(len(t.bearing_id))])  # every window its own unit
+    t2 = dataclasses.replace(t, bearing_id=units)
+    k, _ = ctx.esc[0.1]
+    cal = t2.of("calib")
+    lam = ev._esc_lambda(t2, ctx.esc_margin, k, 0.1, group=True)
+    assert lam != crc.RAW_ONLY
+    assert lam == crc.escalation_threshold(
+        ctx.esc_margin[cal, k], t2.d[cal, k], 0.1, groups=units[cal]
+    )
