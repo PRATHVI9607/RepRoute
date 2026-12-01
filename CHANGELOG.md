@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased — escalation, audit fixes and dashboards (2026-11-29 to 2026-12-01)
+
+### Added
+- **Escalation to raw on the cloud head's margin** (ADR 0030, exploratory, designed after all
+  results were seen): E2 rows `esc` / `esc_group`, E3 policies `kai_esc` (window-level CRC, V0's
+  status) and `kai_esc_group` (group CRC over calib units). r* is fixed on ptrain; margins are
+  backfilled from stored folds (`scripts/backfill_margins.py`). Results:
+  `docs/research/improvement-plan.md` §5.
+- HMC pre-registration draft: arm A2 = S-H6 (unit-level escalation, α = 0.05, ≥ 20 % cheaper
+  than B4; Holm over four hypotheses). Not frozen.
+- Opt-in edge decision trace (`contracts/decision_trace.py`, ADR 0029) and the teammates'
+  dashboards (`backend/`, `frontend/`).
+- DES ↔ runtime parity tests at byte and selector level (`tests/e2e/test_loopback.py`).
+- Cross-dataset random-effects summary of V0 calibration (`scripts/cross_dataset.py`,
+  `docs/research/cross-dataset.md`, descriptive).
+- `docs/REVIEW.md` review contract.
+
+### Fixed
+- `risk_sent` is NaN, not 0, when nothing was sent; GroupKFold guards for a single group;
+  `make_l1_splits` rejects `n_folds < 2`; `co_tenants` cleans up after a failed start.
+- w2v f_raw torch/ONNX argmax flips are reported (pipeline warning and report banner).
+- Report: escalation rows no longer crash the E2 table.
+
 ## Unreleased — simulator, certificate and replication pass (2026-10-14, later)
 
 ### Changed
