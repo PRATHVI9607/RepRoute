@@ -54,6 +54,7 @@ CLASSICAL = ("r0_raw", "r1_lossless", "r2a_wavelet", "r2b_wavelet", "r3_spectral
 CLASSICAL_POLICY = "kai_s1_v0_classical"  # ADR 0028 A: V0 on the classical codecs only
 EDGE_POLICY = "b14_edge_inference"
 ESC_GROUP_POLICY = "kai_esc_group"  # same r*, λ̂ by group CRC over calib units
+KAI_EDGE_POLICY = "kai_s1_v0_edge"  # exploratory: kai_s1_v0 with b14 as column 0
 ESC_POLICY = "kai_esc"  # ADR 0030 (exploratory): r* + escalate to raw on the cloud margin
 AGREEMENT_MIN = 0.999  # share of windows where a committee head's argmax must match the table
 SEL_POLICIES = ("kai_s1_v0_zsel", "kai_s1_v0_ab_zsel")  # C′: per-rep choice of ĝ or ĝ_z
@@ -789,6 +790,8 @@ def required_bytes(  # noqa: PLR0911 - one early return per policy family
     sz, ids = ctx.sizes, ctx.rep_ids
     if name == EDGE_POLICY:
         return sz.get("f_raw", 0)
+    if name == KAI_EDGE_POLICY:  # the whole menu's encoders, the predictor and f_raw
+        return sz.get("f_raw", 0) + sz.get("predictor", 0) + sum(sz.get(f"enc/{r}", 0) for r in ids)
     if name in (*COMMITTEE_POLICIES, DEC_POLICY):
         # members run their own encoder + head; every other rep can still be sent, and r1 is the
         # deferral copy (ADR 0028 fix 4)
@@ -951,6 +954,10 @@ def policies(
             esc_policy[ESC_GROUP_POLICY] = lambda: (
                 Static(r_star, ESC_GROUP_POLICY), Certifier(crc.ALL)
             )
+    edge_policy: dict[str, Callable[[], tuple[Selector, Certifier]]] = {}
+    if (model_edge := ctx.model_edge) is not None and which == "main":
+        # exploratory: same λ̂ and certificate as kai_s1_v0; column 0 is "decide on the edge" (d = 0)
+        edge_policy[KAI_EDGE_POLICY] = lambda: (GreedySafe(model_edge, mission), cert0)
     if which == "main":
         marginal = bl.marginally_admissible(d_cal, alpha)
         return {
@@ -1015,6 +1022,7 @@ def policies(
             **latent,
             **classical,
             **esc_policy,
+            **edge_policy,
             "oracle": lambda: (Oracle(lookup, mission), cert0),
         }
     no_enc = replace(model, profiles=model.profiles.without_encode_cost())
@@ -1168,7 +1176,9 @@ def run_cell(
             SEL_POLICIES, (ctx.workload(n_windows, scores="sel"), ctx.model_sel)
         )
     if ctx.model_edge is not None and which == "main":
-        special[EDGE_POLICY] = (ctx.workload(n_windows, scores="edge"), ctx.model_edge)
+        special |= dict.fromkeys(
+            (EDGE_POLICY, KAI_EDGE_POLICY), (ctx.workload(n_windows, scores="edge"), ctx.model_edge)
+        )
     if ctx.ghat_d is not None:
         special |= dict.fromkeys(
             COMMITTEE_POLICIES, (ctx.workload(n_windows, scores="committee"), ctx.model_d)

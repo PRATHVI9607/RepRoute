@@ -138,6 +138,7 @@ C_OURS = ("kai_s1_v0", "kai_s1_v0_classical")
 C_POLICIES = (
     "kai_s1_v0",
     "kai_s1_v0_classical",
+    "kai_s1_v0_edge",  # exploratory, ADR 0031
     "b14_edge_inference",
     "b4_best_single",
     "b1_raw",
