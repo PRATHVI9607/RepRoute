@@ -952,7 +952,8 @@ def policies(
         esc_policy[ESC_POLICY] = lambda: (Static(r_star, ESC_POLICY), Certifier(crc.ALL))
         if ctx.esc_group is not None and alpha in ctx.esc_group:
             esc_policy[ESC_GROUP_POLICY] = lambda: (
-                Static(r_star, ESC_GROUP_POLICY), Certifier(crc.ALL)
+                Static(r_star, ESC_GROUP_POLICY),
+                Certifier(crc.ALL),
             )
     edge_policy: dict[str, Callable[[], tuple[Selector, Certifier]]] = {}
     if (model_edge := ctx.model_edge) is not None and which == "main":

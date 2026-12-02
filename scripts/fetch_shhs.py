@@ -22,6 +22,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -107,6 +108,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--dest", type=Path, default=DEFAULT_DEST)
     ap.add_argument("--n", type=int, default=1000)
+    ap.add_argument("--jobs", type=int, default=8, help="nights fetched in parallel")
     ap.add_argument("--dry-run", action="store_true", help="list what would be fetched")
     args = ap.parse_args(argv)
 
@@ -136,19 +138,26 @@ def main(argv: list[str] | None = None) -> int:
         sel = args.dest / "selected.json"
         sel.write_text(json.dumps({"release": RELEASE, "nsrrid": chosen}))  # before any signal
         folders = {d: list_folder(d, token, ctx) for d in (EDF_DIR, XML_DIR)}
-        failed = 0
-        for k, i in enumerate(chosen, 1):
+
+        def night(k: int, i: int) -> int:
+            bad = 0
             for p in night_paths(i):
                 row = folders[p.rsplit("/", 1)[0]].get(p)
+                if row is None:  # no recording on NSRR: the loader drops and counts this night
+                    print(f"MISSING {p}: not in the NSRR listing", flush=True)
+                    continue
                 try:
-                    if row is None:
-                        raise RuntimeError(f"{p}: not in the NSRR listing")
                     state = download(p, row["file_checksum_md5"], args.dest, token, ctx)
                 except RuntimeError as e:
-                    failed += 1
-                    print(f"FAIL {e}", file=sys.stderr)
+                    bad += 1
+                    print(f"FAIL {e}", file=sys.stderr, flush=True)
                 else:
-                    print(f"[{k}/{len(chosen)}] {state} {p}")
+                    print(f"[{k}/{len(chosen)}] {state} {p}", flush=True)
+            return bad
+
+        # NSRR caps each connection at a few hundred KiB/s; a few parallel nights fill the link
+        with ThreadPoolExecutor(args.jobs) as pool:
+            failed = sum(pool.map(lambda a: night(*a), enumerate(chosen, 1)))
         return 1 if failed else 0
     except (RuntimeError, OSError, KeyError) as e:
         print(f"error: {scrub(str(e), token)}", file=sys.stderr)

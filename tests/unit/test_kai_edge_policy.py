@@ -21,7 +21,9 @@ def test_in_main_zoo_only(ctx) -> None:  # noqa: F811
     assert ev.KAI_EDGE_POLICY in ev.policies(ctx, _cell(), "fidelity_first", "main")
     assert ev.KAI_EDGE_POLICY not in ev.policies(ctx, _cell(), "fidelity_first", "ablation")
     assert ev.required_bytes(ctx, ev.KAI_EDGE_POLICY, None) >= ev.required_bytes(  # type: ignore[arg-type]
-        ctx, "kai_s1_v0", None  # type: ignore[arg-type]
+        ctx,
+        "kai_s1_v0",
+        None,  # type: ignore[arg-type]
     )
 
 

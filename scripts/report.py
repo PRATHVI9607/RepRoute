@@ -504,6 +504,33 @@ def confirmatory_section(
         "|---|---|---|---|---|---|",
         *rows,
         "",
+        *(_shhs_caveats(a_esc) if shhs else []),
+    ]
+
+
+def _shhs_caveats(a_esc: float) -> list[str]:
+    """Caveats the SHHS amendment (ADR 0032) requires next to the family table."""
+    rep_path = work() / "data" / "processed" / "shhs.report.json"
+    rep = json.loads(rep_path.read_text()) if rep_path.exists() else {}
+    sample = (
+        f"{rep['n_subjects']} of {rep['n_selected']} drawn participants "
+        f"({rep['n_selected'] - rep['n_subjects']} dropped before fold assignment: no recording, EEG "
+        "missing or unreadable)"
+        if {"n_subjects", "n_selected"} <= rep.keys()
+        else "drawn participants (dropped count not found)"
+    )
+    return [
+        f"- Sample: {sample}. Each night is a sorted random subsample of at most "
+        f"{rep.get('epochs_per_night_max', 300)} epochs, not a whole night; cost claims describe these "
+        "gapped sequences. The draw depends only on `nsrrid`, so participants stay exchangeable.",
+        "- S-H2a is non-inferiority (margin 0.01): in expectation over calibration draws, mean V0 "
+        "safe-set risk of certified decisions ≤ α + 0.01. It does not show expected risk ≤ α "
+        "(the generic H2a line above tests that).",
+        f"- S-H6: passing (b) does not show risk ≤ α; the margin is {NI_MARGIN / a_esc:.0%} of α. "
+        f"α = {a_esc:g} was chosen after seeing other datasets (amendment item 4). (a) uses laptop "
+        "edge timings.",
+        "- The generic H1–H7 family elsewhere in this report is not the SHHS family of record.",
+        "",
     ]
 
 

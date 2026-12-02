@@ -1,0 +1,3 @@
+{"dataset": "shhs-v1", "candidate": "spec (SpecNet, ADR 0004)", "inner_folds": 3, "train_groups": 399, "inner_f1_mean": 0.5655771456705635, "inner_f1_per_fold": [0.5503215796116485, 0.5748390804016252, 0.5715707769984169], "seconds": 63.5}
+{"dataset": "shhs-v1", "candidate": "env (EnvNet, ADR 0006)", "inner_folds": 3, "train_groups": 399, "inner_f1_mean": 0.30660476463987235, "inner_f1_per_fold": [0.2978476564693465, 0.31256074719277305, 0.3094058902574975], "seconds": 58.6}
+{"dataset": "shhs-v1", "candidate": "wave (RawNet CNN, 30 epochs)", "inner_folds": 3, "train_groups": 399, "inner_f1_mean": 0.6381296000290954, "inner_f1_per_fold": [0.6311637980622388, 0.6389106471537149, 0.6443143548713326], "seconds": 885.6}

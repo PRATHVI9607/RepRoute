@@ -1,0 +1,19 @@
+{
+ "s1_greedy_safe/us_per_decision": 18.549374999999998,
+ "s1_greedy_safe/us_per_decision_mad": 0.41297999999999924,
+ "s1_greedy_safe/decisions_per_s": 53910.172175612395,
+ "s2_mpc_h3/us_per_decision": 59.159805000000006,
+ "s2_mpc_h3/us_per_decision_mad": 2.9621500000000083,
+ "s2_mpc_h3/decisions_per_s": 16903.368765329767,
+ "s2_mpc_h4/us_per_decision": 112.55942000000002,
+ "s2_mpc_h4/us_per_decision_mad": 13.194765000000004,
+ "s2_mpc_h4/decisions_per_s": 8884.196453748606,
+ "s2_mpc_h5/us_per_decision": 610.33635,
+ "s2_mpc_h5/us_per_decision_mad": 181.4130449999999,
+ "s2_mpc_h5/decisions_per_s": 1638.4408367615658,
+ "overhead_ms_probe_pred_select": 0.372042,
+ "overhead_vs_cheapest_encoder": 2.8860152662281244,
+ "window_period_ms": 30000.0,
+ "overhead_share_of_window_period": 1.24014e-05,
+ "late_cap_factor": 10.0
+}

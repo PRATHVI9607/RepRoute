@@ -3,5 +3,5 @@ id: shhs-v1
 windows: data/processed/shhs.npz
 splits_dir: data/splits
 folds_dir: artifacts/folds
-f_raw: wave  # as sleepedf; select_reference decides by inner CV on training participants only
+f_raw: wave  # chosen by scripts/select_reference.py (inner CV on training participants of r0f0)
 bottleneck: generic

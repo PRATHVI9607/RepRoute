@@ -4,6 +4,8 @@
 set -euo pipefail
 export KAI_WORK=transfer/shhs
 run() { uv run --no-sync "$@"; }
+# wait for the download unit (kai-shhs-dl) if it is still running
+while [ ! -f "$KAI_WORK/data/raw/FETCH_OK" ] && systemctl --user is-active -q kai-shhs-dl; do sleep 60; done
 test -f "$KAI_WORK/data/raw/FETCH_OK" || { echo "download not finished" >&2; exit 1; }
 
 run python scripts/prepare_shhs.py
