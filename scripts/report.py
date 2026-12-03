@@ -225,6 +225,101 @@ def _comparison_tables(s: dict, title: str) -> list[str]:
     return out
 
 
+DELTA_NAMES = {
+    "b14_edge_inference": "b14 (f_raw on the edge, every window)",
+    "b14_delta": "b14Δ (send on change)",
+    "kai_cdc": "CDC (certified delta coding)",
+}
+
+
+def delta_section() -> list[str]:
+    """E3Δ (ADR 0033, exploratory): send-on-change and certified delta coding against b14, with
+    the heartbeat ablation when its runs exist. Empty without `e3_delta`."""
+    s = load("e3_delta")
+    if s is None or "bytes_reduction_vs_b14" not in s:
+        return []
+
+    def red(p: str) -> str:
+        if p == "b14_edge_inference":
+            return "0 (reference)"
+        return (
+            f"{s[f'{p}/cost_reduction_vs_b14']:+.1%} "
+            f"[{s[f'{p}/cost_reduction_vs_b14_ci_lo']:+.1%}, {s[f'{p}/cost_reduction_vs_b14_ci_hi']:+.1%}]"
+        )
+
+    rows = [
+        f"| {DELTA_NAMES[p]} | {red(p)} | {s['bytes_reduction_vs_b14'][p]:.1%} | "
+        f"{float(np.nan_to_num(s['mean'][p].get('rate_silent', 0.0))):.1%} | {s['late_share_of_cost'][p]:.0%} |"
+        for p in DELTA_NAMES
+        if p in s["mean"]
+    ]
+    u = s.get("unit_risk", {})
+    arows = []
+    for a, v in s["per_alpha"].items():
+        r = u.get(a)
+        taus = sorted({round(t, 3) for t in u.get("tau", {}).get(a, {}).values()})
+        risk = (
+            f"{r['mean']:.4f} [{r['ci_lo']:.4f}, {r['ci_hi']:.4f}] (max unit {r['max_unit']:.3f}, "
+            f"{r['n_units']} units)"
+            if r
+            else "n/a"
+        )
+        arows.append(
+            f"| {float(a):g} | {v.get('frames_saved_vs_b14_delta', float('nan')):.1%} | {risk} | "
+            f"{', '.join(f'{t:g}' for t in taus) or 'n/a'} |"
+        )
+    hb = []
+    for name in ("e3_delta_h10", "e3_delta", "e3_delta_h40"):
+        h = load(name)
+        if h is not None:
+            k = name.removeprefix("e3_delta_h") if name != "e3_delta" else "20"
+            hb.append(
+                f"| {k} | {h['b14_delta/cost_reduction_vs_b14']:+.1%} | "
+                f"{h['kai_cdc/cost_reduction_vs_b14']:+.1%} |"
+            )
+    out = [
+        "## Exploratory: send-on-change and certified delta coding (ADR 0033)",
+        "",
+        "**Exploratory**: designed after the SHHS confirmatory results; no pre-registered verdict "
+        "changes. f_raw runs on the edge; the receiver holds the last decision it was sent. "
+        "b14Δ sends only when f_raw's decision changes, plus a heartbeat (a frame at least every "
+        "20 windows): it agrees with f_raw on every delivered window and is prior art "
+        "(send-on-change). CDC also suppresses changes predicted to be one-window flickers, with "
+        "the threshold τ̂ set by conformal risk control on the calibration units. All three "
+        f"policies run on the same contiguous test blocks of the E3 grid ({s['n_folds']} folds). "
+        "Cost reduction against b14 is the per-fold grid total, BCa interval over folds.",
+        "",
+        "| policy | cost vs b14 [95 % CI] | bytes vs b14 | silent windows | lateness share of cost |",
+        "|---|---|---|---|---|",
+        *rows,
+        "",
+        "Most of the cost on the measured 4G traces is the lateness term; a silent window counts as "
+        "on time once the frame it relies on has landed. The bytes column carries no lateness.",
+        "",
+        "| α | CDC frames saved vs b14Δ | whole-stream disagreement with f_raw per test unit, mean "
+        "[95 % CI over units] | τ̂ per fold |",
+        "|---|---|---|---|",
+        *arows,
+        "",
+        "Guarantee (ADR 0033): the expected share of a new unit's windows whose held decision "
+        "differs from f_raw's is ≤ α, under exchangeable units and with every frame delivered. It "
+        "is not per fold or per unit, and not label accuracy. A τ̂ of −1 means no threshold could "
+        "be certified (too few calibration units for that α), so CDC sends exactly what b14Δ "
+        "sends. The disagreement column is descriptive.",
+        "",
+    ]
+    if len(hb) > 1:
+        out += [
+            "Heartbeat ablation (H windows between forced frames):",
+            "",
+            "| H | b14Δ cost vs b14 | CDC cost vs b14 |",
+            "|---|---|---|",
+            *hb,
+            "",
+        ]
+    return out
+
+
 def slow_edge_section() -> list[str]:
     """Exploratory (ADR 0028 §2, §3 C, D): crossover k* and the measured slow edge. Empty unless
     the summaries exist. Descriptive; none of it enters a verdict."""
@@ -1101,7 +1196,7 @@ def main(out: Path = OUT, dataset: str = "Paderborn", dataset_id: str = "") -> N
     presets = sorted(
         p
         for p in (work() / "experiments").glob("e3_*/summary.json")
-        if not p.parent.name.startswith(("e3_slow", "e3_k"))
+        if not p.parent.name.startswith(("e3_slow", "e3_k", "e3_delta"))
     )
     if presets and e["e3"]:
         rows = []
@@ -1176,6 +1271,7 @@ def main(out: Path = OUT, dataset: str = "Paderborn", dataset_id: str = "") -> N
         ]
 
     lines += slow_edge_section()
+    lines += delta_section()
     if (dataset_id or work_dataset_id()).split("-")[0] in CONFIRMATORY:
         lines += confirmatory_section(dataset, ratio, dataset_id or work_dataset_id())
 

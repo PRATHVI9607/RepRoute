@@ -47,6 +47,7 @@ class Workload:
     d: np.ndarray  # [n, K] bool — never shown to a deployable selector
     payload_bytes: np.ndarray  # [n, K] actual encoded sizes
     escalate: np.ndarray | None = None  # [n] bool: the cloud asks for raw once r* is delivered
+    silent: np.ndarray | None = None  # [n] bool: no frame (send-on-change); the receiver holds
 
     def __len__(self) -> int:
         return len(self.ghat)
@@ -65,6 +66,7 @@ class Result:
     audit_fed: np.ndarray  # [n] bool: the audit copy was delivered, so the edge heard back
     probed: np.ndarray  # [n] bool: False when a cascade served the window from its free set
     escalated: np.ndarray | None = None  # [n] bool: r* was delivered and the cloud asked for raw
+    silent: np.ndarray | None = None  # [n] bool: no frame was sent (Workload.silent), else None
     offered_bytes: float = 0.0
     delivered_bytes: float = 0.0
     dropped_bytes: float = 0.0
@@ -117,6 +119,7 @@ def simulate(  # noqa: PLR0915 - three coupled processes sharing queue state: ke
         audit_fed=np.zeros(n, bool),
         probed=np.ones(n, bool),
         escalated=np.zeros(n, bool),
+        silent=None if work.silent is None else np.asarray(work.silent, bool),
     )
     assert res.escalated is not None
     escalated = res.escalated
@@ -237,7 +240,16 @@ def simulate(  # noqa: PLR0915 - three coupled processes sharing queue state: ke
                     res.edge_ms[i] = cheap_overhead_ms
             res.flag[i] = FLAGS.index(dec.flag)
             res.rep[i] = dec.rep
+            silent = work.silent is not None and bool(work.silent[i])
+            if silent and dec.rep != NO_REP:  # decided but not sent: no framing, no I/O
+                res.edge_ms[i] = max(
+                    0.0, res.edge_ms[i] - float(actual.overheads.io_ms(scenario.load))
+                )
             yield env.timeout(res.edge_ms[i] / 1000.0)
+            if silent:  # the receiver keeps its held decision: nothing goes on the link
+                if dec.rep != NO_REP:
+                    res.disagreed[i] = bool(work.d[i, dec.rep])
+                continue
             if dec.rep != NO_REP:
                 res.disagreed[i] = bool(work.d[i, dec.rep])
                 nbytes = float(work.payload_bytes[i, dec.rep]) + OVERHEAD_BYTES
@@ -364,4 +376,27 @@ def simulate(  # noqa: PLR0915 - three coupled processes sharing queue state: ke
         res.wire_bytes[f.window] += f.nbytes
     res.backlog_bytes = in_flight + sum(f.nbytes for f in live) + sum(f.nbytes for f in deferred)
     res.duration_s = float(env.now)
+    if work.silent is not None:
+        _settle_silent(res, work.silent, arrived, scenario.deadline_ms)
     return res
+
+
+def _settle_silent(
+    res: Result, silent: np.ndarray, arrived: np.ndarray, deadline_ms: float
+) -> None:
+    """A silent window is served by the last earlier sampled frame's decision: its latency is the
+    time that frame completes minus this window's arrival (0 once it has completed); no earlier
+    frame means 0; a frame never delivered means not delivered."""
+    j = -1
+    for i in range(len(silent)):
+        if not silent[i]:
+            j = i
+            continue
+        if j < 0:
+            lat = 0.0
+        elif np.isnan(res.latency_ms[j]):
+            lat = np.nan
+        else:
+            lat = max(0.0, (arrived[j] + res.latency_ms[j] / 1000.0 - arrived[i]) * 1000.0)
+        res.latency_ms[i] = lat
+        res.late[i] = bool(np.isnan(lat) or lat > deadline_ms)

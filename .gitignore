@@ -83,3 +83,9 @@ transfer/*/experiments/e3*/results.parquet
 transfer/*/experiments/e5*/results.parquet
 transfer/*/experiments/docker/*.msgpack
 transfer/*/experiments/edge/
+
+frontend/dist-e2e/
+frontend/e2e/.results/
+
+# SHHS signals, windows and split manifest: NSRR data use agreement, never committed
+transfer/shhs/data/

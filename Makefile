@@ -1,5 +1,5 @@
 # One-command shortcuts. Everything runs in the locked uv environment.
-.PHONY: docker-loop setup setup-gpu verify lint types tests check data folds profile experiments figures report paper-artifacts mini-paper
+.PHONY: docker-loop setup setup-gpu verify lint types tests check data folds profile experiments figures report paper-artifacts mini-paper demo
 
 setup:            ## CPU-only lab environment (the default, PRD §10)
 	uv sync --extra lab --extra cpu --all-groups --frozen
@@ -39,3 +39,5 @@ report:
 paper-artifacts: experiments figures report   ## regenerate every number, figure and results.md
 mini-paper:       ## tiny synthetic end-to-end run used by the nightly CI job
 	uv run --no-sync pytest tests/golden -m slow -q -n 0 --no-cov
+demo:             ## replay one Sleep-EDF test night through the real edge/cloud runtime (ADR 0033), writes experiments/demo/
+	KAI_WORK=transfer/sleepedf nice -n 10 uv run --no-sync python scripts/demo.py

@@ -22,14 +22,22 @@ from kai.bench.calibrate import (
     threshold,
 )
 from kai.bench.config import ROOT
-from kai.certify import crc
+from kai.certify import crc, delta
 from kai.certify.aci import AdaptiveLambda, ipw_risk
 from kai.certify.fit import FIT_VERSION, fit_predictor
 from kai.certify.predictor import Predictor
 from kai.certify.runtime import Certifier
 from kai.cloud.heads import TreeHead, load_head
 from kai.contracts.frame import OVERHEAD_BYTES
-from kai.contracts.schemas import FLAGS, EnergyModel, LambdaTable, Partition, Prices, RepProfile
+from kai.contracts.schemas import (
+    FLAGS,
+    PARTITIONS,
+    EnergyModel,
+    LambdaTable,
+    Partition,
+    Prices,
+    RepProfile,
+)
 from kai.contracts.windows import WindowSet
 from kai.link import traces as tr
 from kai.link.des import Result, Scenario, Workload, simulate
@@ -55,6 +63,10 @@ CLASSICAL_POLICY = "kai_s1_v0_classical"  # ADR 0028 A: V0 on the classical code
 EDGE_POLICY = "b14_edge_inference"
 ESC_GROUP_POLICY = "kai_esc_group"  # same r*, λ̂ by group CRC over calib units
 KAI_EDGE_POLICY = "kai_s1_v0_edge"  # exploratory: kai_s1_v0 with b14 as column 0
+DELTA_POLICY = "b14_delta"  # ADR 0033 (exploratory): b14 that sends only on a change
+CDC_POLICY = "kai_cdc"  # ADR 0033 (exploratory): b14_delta + certified suppression of flickers
+DELTA_HEARTBEAT_WINDOWS = 20  # fixed before any run
+CDC_GRID = np.r_[-1.0, np.linspace(0.05, 0.95, 37)]  # fixed in advance; -1 suppresses nothing
 ESC_POLICY = "kai_esc"  # ADR 0030 (exploratory): r* + escalate to raw on the cloud margin
 AGREEMENT_MIN = 0.999  # share of windows where a committee head's argmax must match the table
 SEL_POLICIES = ("kai_s1_v0_zsel", "kai_s1_v0_ab_zsel")  # C′: per-rep choice of ĝ or ĝ_z
@@ -143,6 +155,12 @@ class FoldCtx:
     esc: dict[float, tuple[int, float]] | None = None
     esc_margin: np.ndarray | None = None
     esc_group: dict[float, tuple[int, float]] | None = None  # same, λ̂ by group CRC (units)
+    # ADR 0033 (exploratory), full-table length, table order: no frame sent for the window
+    delta_silent: np.ndarray | None = None  # b14_delta
+    cdc_silent: dict[float, np.ndarray] = field(default_factory=dict)  # per α, kai_cdc
+    cdc_held: dict[float, np.ndarray] = field(default_factory=dict)  # per α: the held decision
+    cdc_tau: dict[float, float] = field(default_factory=dict)  # per α: τ̂
+    cdc_gap: dict[float, float] = field(default_factory=dict)  # per α: mean(L̃ − L) on calib
 
     @property
     def latent_ghat_cal(self) -> tuple[np.ndarray, np.ndarray]:
@@ -161,9 +179,21 @@ class FoldCtx:
         scores: Literal["plain", "latent", "sel", "committee", "dec", "edge"] = "plain",
         esc_alpha: float | None = None,
         esc_kind: Literal["plain", "group"] = "plain",
+        stream: bool = False,
+        seed: int = 0,
+        silent_of: Literal["delta", "cdc"] | None = None,
+        alpha: float | None = None,
     ) -> Workload:
+        """`stream`: a contiguous block of `n` windows in (unit, window_id) order starting at a
+        unit boundary (ADR 0033), so the frame behind each silent window is in the sample.
+        `silent_of` sets `Workload.silent` from the b14_delta or the kai_cdc (at `alpha`) replay;
+        kai_cdc's column 0 is then "held decision differs from f_raw's"."""
         t = self.scored.table
-        idx = spread(np.flatnonzero(t.of(partition)), n)
+        idx = (
+            stream_block(t, partition, n, seed)
+            if stream
+            else spread(np.flatnonzero(t.of(partition)), n)
+        )
         ghat = {
             "plain": self.scored.ghat, "latent": self.ghat_z, "sel": self.ghat_sel,
             "committee": self.ghat_d, "dec": self.ghat_d, "edge": self.scored.ghat,
@@ -185,7 +215,29 @@ class FoldCtx:
             assert self.esc_margin is not None
             k, lam = esc[esc_alpha]
             escalate = crc.escalate_mask(self.esc_margin[idx, k], lam)
-        return Workload(ghat[idx], t.phi[idx], d, payload, escalate=escalate)
+        silent = None
+        if silent_of is not None:
+            if silent_of == "delta":
+                assert self.delta_silent is not None
+                silent = self.delta_silent[idx].copy()
+            else:
+                assert alpha is not None
+                silent = self.cdc_silent[alpha][idx].copy()
+                d = d.copy()
+                d[:, 0] = self.cdc_held[alpha][idx] != t.yhat[idx, 0]
+            silent[0] = False  # the stream starts with a frame
+        return Workload(ghat[idx], t.phi[idx], d, payload, escalate=escalate, silent=silent)
+
+
+def stream_block(t: Table, partition: Partition, n: int, seed: int) -> np.ndarray:
+    """`n` consecutive windows of the partition in (unit, window_id) order, starting at a unit
+    boundary picked by `seed`, wrapping around (a repeat of the stream if it is shorter)."""
+    o = delta.order(t.bearing_id, t.window_id)
+    o = o[t.of(partition)[o]]
+    starts = np.flatnonzero(delta.first_mask(t.bearing_id[o]))
+    s = int(starts[np.random.default_rng(seed).integers(len(starts))])
+    out: np.ndarray = o[(s + np.arange(n)) % len(o)]
+    return out
 
 
 def spread(idx: np.ndarray, n: int) -> np.ndarray:
@@ -212,8 +264,11 @@ def load_fold(  # noqa: PLR0915
     edge_slowdown: float = 1.0,
     edge_head_ms: np.ndarray | None = None,
     edge_dec_ms: np.ndarray | None = None,
+    with_delta: bool = False,
+    delta_heartbeat_windows: int = DELTA_HEARTBEAT_WINDOWS,
 ) -> FoldCtx:
-    """`edge_slowdown` must be the one the profiles were loaded with: head times that run on the
+    """`with_delta` adds the ADR 0033 state (cached next to the fold); only the E3Δ zoo needs it.
+    `edge_slowdown` must be the one the profiles were loaded with: head times that run on the
     edge (b14's f_raw, the committee's heads) are scaled by it too (ADR 0027). `edge_head_ms`
     (per rep, measured on the slow edge, ADR 0028 D) replaces edge_slowdown × t_head_ms there, and
     `edge_dec_ms` likewise replaces edge_slowdown × t_dec_ms for the committee's edge-side decode.
@@ -301,13 +356,78 @@ def load_fold(  # noqa: PLR0915
             esc_group = {a: p for a, p in gp.items() if p is not None}  # same r* as the plain
     except ValueError as err:
         log.warning("kai_esc not offered for %s: %s", fold_dir.name, err)
+    dx = delta_state(scored.table, alphas, fold_dir, delta_heartbeat_windows) if with_delta else {}
     return FoldCtx(
         scored, model, lambdas, window_period_ms, static, cascade, group, m_cal,
         ghat_z, lam_z, model_z, ghat_sel, use_z, lam_sel, model_sel,
         ghat_d, lam_d, d_dec, lam_dec, model_d, model_dec, committee, model_edge,
         model_bytes(fold_dir, predictor_kind), lam_cls, esc or None, esc_margin,
-        esc_group or None,
+        esc_group or None, **dx,
     )  # fmt: skip
+
+
+DELTA_VERSION = "D1"
+
+
+def delta_state(
+    table: Table,
+    alphas: tuple[float, ...],
+    fold_dir: Path | None = None,
+    heartbeat_windows: int = DELTA_HEARTBEAT_WINDOWS,
+) -> dict[str, Any]:
+    """FoldCtx fields of ADR 0033 (exploratory), cached in `fold_dir` (keyed on the table, the
+    α's and this code's version). Empty on any failure: no pre-registered policy needs it."""
+    cache = None
+    if fold_dir is not None and (fold_dir / "table.npz").exists():
+        key = (
+            f"{DELTA_VERSION}|{alphas}|{heartbeat_windows}|".encode()
+            + (fold_dir / "table.npz").read_bytes()
+        )
+        cache = fold_dir / f"delta_{zlib.crc32(key):08x}.npz"
+        if cache.exists():
+            z = np.load(cache)
+            return {
+                "delta_silent": z["delta_silent"],
+                "cdc_silent": {a: z[f"silent_{a}"] for a in alphas},
+                "cdc_held": {a: z[f"held_{a}"] for a in alphas},
+                "cdc_tau": {a: float(z[f"tau_{a}"]) for a in alphas},
+                "cdc_gap": {a: float(z[f"gap_{a}"]) for a in alphas},
+            }
+    try:
+        o = delta.order(table.bearing_id, table.window_id)
+        unit, part = table.bearing_id[o], table.partition[o]
+        d = table.yhat[o, 0].astype(np.int64)
+        k = int(d.max()) + 1
+        first = delta.first_mask(unit)
+        p = delta.persistence_table(d, first, part == PARTITIONS.index("ptrain"), k)
+        calib = part == PARTITIONS.index("calib")
+        h = heartbeat_windows
+
+        def back(x: np.ndarray) -> np.ndarray:  # stream order -> table order
+            out = np.empty_like(x)
+            out[o] = x
+            return out
+
+        _, sent = delta.replay(d, first, p, -1.0, h)
+        out: dict[str, Any] = {"delta_silent": back(~sent), "cdc_silent": {}, "cdc_held": {},
+                               "cdc_tau": {}, "cdc_gap": {}}  # fmt: skip
+        for a in alphas:
+            tau, gap = delta.cdc_calibrate(d, first, unit, p, calib, a, CDC_GRID, h)
+            held, sent = delta.replay(d, first, p, tau, h)
+            out["cdc_silent"][a], out["cdc_held"][a] = back(~sent), back(held)
+            out["cdc_tau"][a], out["cdc_gap"][a] = tau, gap
+        if cache is not None:
+            arrays = {"delta_silent": out["delta_silent"]}
+            for a in alphas:
+                arrays |= {f"silent_{a}": out["cdc_silent"][a], f"held_{a}": out["cdc_held"][a],
+                           f"tau_{a}": np.array(out["cdc_tau"][a]),
+                           f"gap_{a}": np.array(out["cdc_gap"][a])}  # fmt: skip
+            assert fold_dir is not None
+            _atomic(fold_dir, cache.name, lambda q: np.savez(q, **arrays))
+        return out
+    except Exception as err:  # exploratory block: never break the fold
+        log.warning("b14_delta / kai_cdc not offered: %s", err)
+        return {}
 
 
 def _cloud_gpu_ms(fold_dir: Path) -> float | None:
@@ -788,7 +908,7 @@ def required_bytes(  # noqa: PLR0911 - one early return per policy family
     ĝ_z; a static policy its encoder; other Kai policies and
     baselines the whole menu's encoders (and the predictor for Kai). The oracle needs nothing."""
     sz, ids = ctx.sizes, ctx.rep_ids
-    if name == EDGE_POLICY:
+    if name in (EDGE_POLICY, DELTA_POLICY, CDC_POLICY):
         return sz.get("f_raw", 0)
     if name == KAI_EDGE_POLICY:  # the whole menu's encoders, the predictor and f_raw
         return sz.get("f_raw", 0) + sz.get("predictor", 0) + sum(sz.get(f"enc/{r}", 0) for r in ids)
@@ -955,6 +1075,15 @@ def policies(
                 Static(r_star, ESC_GROUP_POLICY),
                 Certifier(crc.ALL),
             )
+    if which == "delta":  # ADR 0033: its own zoo (E3Δ), never part of the pre-registered E3
+        zoo: dict[str, Callable[[], tuple[Selector, Certifier]]] = {
+            EDGE_POLICY: lambda: (Static(0, EDGE_POLICY), cert0)
+        }
+        if ctx.delta_silent is not None:
+            zoo[DELTA_POLICY] = lambda: (Static(0, DELTA_POLICY), cert0)
+        if alpha in ctx.cdc_silent:
+            zoo[CDC_POLICY] = lambda: (Static(0, CDC_POLICY), cert0)
+        return zoo
     edge_policy: dict[str, Callable[[], tuple[Selector, Certifier]]] = {}
     if (model_edge := ctx.model_edge) is not None and which == "main":
         # exploratory: same λ̂ and certificate as kai_s1_v0; column 0 is "decide on the edge" (d = 0)
@@ -1137,6 +1266,10 @@ def metrics(
     if cell.p_audit:  # what the cloud can estimate online from the audited decisions alone
         audited_losses = int((res.audited & res.disagreed).sum())
         out["risk_audit_estimate"] = ipw_risk(audited_losses, n, cell.p_audit)
+    if res.silent is not None:  # ADR 0033: send-on-change policies
+        out["rate_silent"] = float(res.silent.mean())
+        for tag, m in (("silent", res.silent), ("sent", ~res.silent)):
+            out[f"slo_violation_{tag}"] = float(res.late[m].mean()) if m.any() else float("nan")
     for q in (50, 95, 99):
         out[f"latency_p{q}_ms"] = (
             float(np.percentile(delivered, q)) if len(delivered) else float("nan")
@@ -1180,6 +1313,15 @@ def run_cell(
         special |= dict.fromkeys(
             (EDGE_POLICY, KAI_EDGE_POLICY), (ctx.workload(n_windows, scores="edge"), ctx.model_edge)
         )
+    if which == "delta" and ctx.model_edge is not None:  # ADR 0033: contiguous streams, one block
+        blk: dict[str, Any] = {"stream": True, "seed": seed, "scores": "edge"}
+        special[EDGE_POLICY] = (ctx.workload(n_windows, **blk), ctx.model_edge)
+        if ctx.delta_silent is not None:
+            wl = ctx.workload(n_windows, silent_of="delta", **blk)
+            special[DELTA_POLICY] = (wl, ctx.model_edge)
+        if cell.alpha in ctx.cdc_silent:
+            wl = ctx.workload(n_windows, silent_of="cdc", alpha=cell.alpha, **blk)
+            special[CDC_POLICY] = (wl, ctx.model_edge)
     if ctx.ghat_d is not None:
         special |= dict.fromkeys(
             COMMITTEE_POLICIES, (ctx.workload(n_windows, scores="committee"), ctx.model_d)

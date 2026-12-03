@@ -1,0 +1,183 @@
+{
+ "n_folds": 5,
+ "mean": {
+  "b14_delta": {
+   "cost": 609.127674,
+   "bytes": 11.464667,
+   "risk_all": 0.0,
+   "slo_violation": 0.003627,
+   "rate_silent": 0.604667,
+   "slo_violation_silent": 0.002929,
+   "slo_violation_sent": 0.004706
+  },
+  "b14_edge_inference": {
+   "cost": 780.499711,
+   "bytes": 29.0,
+   "risk_all": 0.0,
+   "slo_violation": 0.004732,
+   "rate_silent": NaN,
+   "slo_violation_silent": NaN,
+   "slo_violation_sent": NaN
+  },
+  "kai_cdc": {
+   "cost": 609.127674,
+   "bytes": 11.464667,
+   "risk_all": 0.0,
+   "slo_violation": 0.003627,
+   "rate_silent": 0.604667,
+   "slo_violation_silent": 0.002929,
+   "slo_violation_sent": 0.004706
+  }
+ },
+ "reduction_vs_b14": {
+  "b14_edge_inference": 0.0,
+  "b14_delta": 0.21956707303220369,
+  "kai_cdc": 0.21956707303220369
+ },
+ "per_link": {
+  "3g_synth": {
+   "b14_edge_inference": 0.0,
+   "b14_delta": 0.6076286598873499,
+   "kai_cdc": 0.6076286598873499
+  },
+  "4g_synth": {
+   "b14_edge_inference": 0.0,
+   "b14_delta": 0.6045980010515448,
+   "kai_cdc": 0.6045980010515448
+  },
+  "5g_synth": {
+   "b14_edge_inference": 0.0,
+   "b14_delta": 0.6103666157340905,
+   "kai_cdc": 0.6103666157340905
+  },
+  "markov_bursty": {
+   "b14_edge_inference": 0.0,
+   "b14_delta": 0.6046666666666667,
+   "kai_cdc": 0.6046666666666667
+  },
+  "static": {
+   "b14_edge_inference": 0.0,
+   "b14_delta": 0.6046666666666666,
+   "kai_cdc": 0.6046666666666666
+  },
+  "ucc4g_car": {
+   "b14_edge_inference": 0.0,
+   "b14_delta": 0.12381843567154693,
+   "kai_cdc": 0.12381843567154693
+  },
+  "ucc4g_pedestrian": {
+   "b14_edge_inference": 0.0,
+   "b14_delta": 0.2263384696615791,
+   "kai_cdc": 0.2263384696615791
+  },
+  "ucc4g_static": {
+   "b14_edge_inference": 0.0,
+   "b14_delta": 0.4977211417680113,
+   "kai_cdc": 0.4977211417680113
+  }
+ },
+ "per_alpha": {
+  "0.02": {
+   "rate_silent": 0.6046666666666667,
+   "risk_all": 0.0,
+   "frames_saved_vs_b14_delta": 0.0
+  },
+  "0.05": {
+   "rate_silent": 0.6046666666666667,
+   "risk_all": 0.0,
+   "frames_saved_vs_b14_delta": 0.0
+  },
+  "0.1": {
+   "rate_silent": 0.6046666666666667,
+   "risk_all": 0.0,
+   "frames_saved_vs_b14_delta": 0.0
+  }
+ },
+ "b14_delta/cost_reduction_vs_b14": 0.21956707303220374,
+ "b14_delta/cost_reduction_vs_b14_ci_lo": 0.2050902690333999,
+ "b14_delta/cost_reduction_vs_b14_ci_hi": 0.2414849558259718,
+ "kai_cdc/cost_reduction_vs_b14": 0.21956707303220374,
+ "kai_cdc/cost_reduction_vs_b14_ci_lo": 0.20453349700883222,
+ "kai_cdc/cost_reduction_vs_b14_ci_hi": 0.2414849558259718,
+ "kai_cdc/frames_saved_vs_b14_delta": 0.0,
+ "bytes_reduction_vs_b14": {
+  "b14_edge_inference": 0.0,
+  "b14_delta": 0.6046666666666667,
+  "kai_cdc": 0.6046666666666667
+ },
+ "late_share_of_cost": {
+  "b14_edge_inference": 0.9628443168160733,
+  "b14_delta": 0.9811785490106761,
+  "kai_cdc": 0.9811785490106761
+ },
+ "unit_risk": {
+  "tau": {
+   "0.02": {
+    "s0_r0f0": -1.0,
+    "s0_r0f1": -1.0,
+    "s0_r0f2": -1.0,
+    "s0_r0f3": -1.0,
+    "s0_r0f4": -1.0
+   },
+   "0.05": {
+    "s0_r0f0": -1.0,
+    "s0_r0f1": -1.0,
+    "s0_r0f2": -1.0,
+    "s0_r0f3": -1.0,
+    "s0_r0f4": -1.0
+   },
+   "0.1": {
+    "s0_r0f0": -1.0,
+    "s0_r0f1": -1.0,
+    "s0_r0f2": -1.0,
+    "s0_r0f3": -1.0,
+    "s0_r0f4": -1.0
+   }
+  },
+  "monotonisation_gap": {
+   "0.02": {
+    "s0_r0f0": 0.0,
+    "s0_r0f1": 0.0,
+    "s0_r0f2": 0.0,
+    "s0_r0f3": 0.0,
+    "s0_r0f4": 0.0
+   },
+   "0.05": {
+    "s0_r0f0": 0.0,
+    "s0_r0f1": 0.0,
+    "s0_r0f2": 0.0,
+    "s0_r0f3": 0.0,
+    "s0_r0f4": 0.0
+   },
+   "0.1": {
+    "s0_r0f0": 0.0,
+    "s0_r0f1": 0.0,
+    "s0_r0f2": 0.0,
+    "s0_r0f3": 0.0,
+    "s0_r0f4": 0.0
+   }
+  },
+  "0.02": {
+   "n_units": 30,
+   "mean": 0.0,
+   "ci_lo": 0.0,
+   "ci_hi": 0.0,
+   "max_unit": 0.0
+  },
+  "0.05": {
+   "n_units": 30,
+   "mean": 0.0,
+   "ci_lo": 0.0,
+   "ci_hi": 0.0,
+   "max_unit": 0.0
+  },
+  "0.1": {
+   "n_units": 30,
+   "mean": 0.0,
+   "ci_lo": 0.0,
+   "ci_hi": 0.0,
+   "max_unit": 0.0
+  }
+ },
+ "late_cap_factor": 10.0
+}

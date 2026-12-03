@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Activity, Boxes, ChartNoAxesCombined, ChevronDown, CircleHelp, FlaskConical, Gauge, GitBranch, LayoutDashboard, Menu, Network, PanelLeftClose, PanelLeftOpen, Search, ShieldCheck, TableProperties, Timer, X } from 'lucide-react'
+import { Activity, Boxes, ChartNoAxesCombined, ChevronDown, CircleHelp, FlaskConical, Gauge, GitBranch, LayoutDashboard, Menu, Network, PanelLeftClose, PanelLeftOpen, Play, Search, ShieldCheck, TableProperties, Timer, X } from 'lucide-react'
 import { api } from '../services/api'
 import type { SearchItem } from '../types/api'
 
 const nav = [
-  { to: '/', label: 'Research Overview', icon: LayoutDashboard }, { to: '/datasets', label: 'Datasets & Models', icon: Boxes }, { to: '/windows', label: '64 ms Window Analysis', icon: Timer }, { to: '/representations', label: 'Representation Lab', icon: FlaskConical }, { to: '/certification', label: 'Certification Analysis', icon: ShieldCheck }, { to: '/selection', label: 'Selection & Cost', icon: ChartNoAxesCombined }, { to: '/network', label: 'Network & System', icon: Network }, { to: '/experiments', label: 'Experiments & Results', icon: TableProperties }, { to: '/decision', label: 'Decision Inspector', icon: Gauge }, { to: '/artifacts', label: 'Research Artifacts', icon: GitBranch },
+  { to: '/', label: 'Live Demo', icon: Play }, { to: '/overview', label: 'Research Overview', icon: LayoutDashboard }, { to: '/datasets', label: 'Datasets & Models', icon: Boxes }, { to: '/windows', label: '64 ms Window Analysis', icon: Timer }, { to: '/representations', label: 'Representation Lab', icon: FlaskConical }, { to: '/certification', label: 'Certification Analysis', icon: ShieldCheck }, { to: '/selection', label: 'Selection & Cost', icon: ChartNoAxesCombined }, { to: '/network', label: 'Network & System', icon: Network }, { to: '/experiments', label: 'Experiments & Results', icon: TableProperties }, { to: '/decision', label: 'Decision Inspector', icon: Gauge }, { to: '/artifacts', label: 'Research Artifacts', icon: GitBranch },
 ]
 function SearchDialog({ close }: { close: () => void }) {
   const [value, setValue] = useState('')

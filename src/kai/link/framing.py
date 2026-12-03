@@ -11,6 +11,7 @@ import msgpack
 from kai.contracts import frame as fr
 
 PING_CODE = 255  # rep_code reserved for RTT probes: echoed without touching the head zoo
+DECISION_CODE = 254  # rep_code of an edge decision (ADR 0033): payload = one decision byte
 MAX_REPLY_BYTES = 4096  # a reply is six small fields; a longer length prefix is not a reply
 _LEN = struct.Struct(">I")
 
@@ -26,7 +27,7 @@ async def read_frame(reader: asyncio.StreamReader) -> fr.Frame:
 class Reply:
     window_id: int
     rep_code: int
-    status: str  # "OK" | "NEEDS_BUNDLE" | "BAD_PAYLOAD" | "PONG"
+    status: str  # "OK" | "NEEDS_BUNDLE" | "BAD_PAYLOAD" | "PONG" | "STALE"
     decision: int = -1
     cloud_ms: float = 0.0  # decode + head time measured on the cloud
     disagreed: int = -1  # audit result once both copies of a window arrived: 0 / 1, else -1

@@ -686,6 +686,8 @@ def _cell_job(args: tuple) -> list[tuple[int, list[dict]]]:
             cfg.delta, cfg_dict["_period_ms"], seed=int(cfg_dict["seed"]),
             windows_path=work() / cfg_dict["dataset"]["windows"] if which == "main" else None,
             edge_slowdown=edge_slowdown, edge_head_ms=head, edge_dec_ms=dec,
+            with_delta=which == "delta",
+            delta_heartbeat_windows=int(cfg_dict.get("delta_heartbeat") or 20),
         )  # fmt: skip
     out = []
     for i, cell in cells:
@@ -2111,6 +2113,122 @@ def e10_privacy(cfg: DictConfig) -> dict[str, Any]:
     return finish("e10", cfg, summary, frame)
 
 
+DELTA_ZOO = ("b14_edge_inference", "b14_delta", "kai_cdc")
+
+
+def e3x_delta(cfg: DictConfig) -> dict[str, Any]:
+    """Exploratory (ADR 0033): send-on-change (`b14_delta`) and certified delta coding (`kai_cdc`)
+    against b14 on the E3 grid, simulated on contiguous test streams (the same block for the three
+    policies). Written to `e3_delta` (`e3_delta_h<H>` for `+delta_heartbeat=<H>` ≠ 20, the
+    heartbeat ablation); not part of any pre-registered verdict."""
+    h = int(cfg.get("delta_heartbeat") or 20)
+    name = "e3_delta" if h == 20 else f"e3_delta_h{h}"
+    frame = stored_or_run(
+        cfg,
+        name,
+        lambda only: run_grid(
+            cfg, grid_cells(cfg), "delta", max_folds=cfg.get("max_folds"), only=only or DELTA_ZOO
+        ),
+        "delta",
+    )
+    ref = "b14_edge_inference"
+    cols = ["cost", "bytes", "risk_all", "slo_violation", "rate_silent"]
+    cols += [c for c in ("slo_violation_silent", "slo_violation_sent") if c in frame]
+    by_policy = frame.groupby("policy")[[c for c in cols if c in frame]].mean()
+    base = float(frame[frame.policy == ref].cost.mean())
+    summary: dict[str, Any] = {
+        "n_folds": int(frame.fold.nunique()),
+        "mean": by_policy.round(6).to_dict(orient="index"),
+        "reduction_vs_b14": {
+            p: 1.0 - float(frame[frame.policy == p].cost.mean()) / base
+            for p in DELTA_ZOO
+            if p in set(frame.policy)
+        },
+        "per_link": {},
+        "per_alpha": {},
+    }
+    for link, sub in frame.groupby("link"):
+        b = float(sub[sub.policy == ref].cost.mean())
+        summary["per_link"][str(link)] = {
+            p: 1.0 - float(sub[sub.policy == p].cost.mean()) / b
+            for p in DELTA_ZOO
+            if p in set(sub.policy)
+        }
+    for alpha, sub in frame[frame.policy == "kai_cdc"].groupby("alpha"):
+        summary["per_alpha"][str(alpha)] = {
+            "rate_silent": float(sub.rate_silent.mean()),
+            "risk_all": float(sub.risk_all.mean()),
+        }
+    for policy in DELTA_ZOO[1:]:
+        if policy in set(frame.policy):
+            r, miss = x_reduction(frame, policy, ref, int(cfg.seed), 33)
+            put_x(summary, f"{policy}/cost_reduction_vs_b14", r["mean"], miss)
+            summary[f"{policy}/cost_reduction_vs_b14_ci_lo"] = r["ci_lo"]
+            summary[f"{policy}/cost_reduction_vs_b14_ci_hi"] = r["ci_hi"]
+    if {"b14_delta", "kai_cdc"} <= set(frame.policy):
+        summary["kai_cdc/frames_saved_vs_b14_delta"] = 1.0 - float(
+            (1 - frame[frame.policy == "kai_cdc"].rate_silent).mean()
+            / (1 - frame[frame.policy == "b14_delta"].rate_silent).mean()
+        )
+        for alpha, sub in frame.groupby("alpha"):  # the ADR 0033 kill criterion is at α = 0.05
+            sent = {p: float((1 - sub[sub.policy == p].rate_silent).mean()) for p in DELTA_ZOO[1:]}
+            summary["per_alpha"][str(alpha)]["frames_saved_vs_b14_delta"] = 1.0 - (
+                sent["kai_cdc"] / sent["b14_delta"]
+            )
+    b_bytes = float(frame[frame.policy == ref].bytes.mean())
+    summary["bytes_reduction_vs_b14"] = {
+        p: 1.0 - float(frame[frame.policy == p].bytes.mean()) / b_bytes
+        for p in DELTA_ZOO
+        if p in set(frame.policy)
+    }
+    # most of the cost on measured 4G traces is lateness: report the split, not only the total
+    summary["late_share_of_cost"] = {
+        p: float(frame[frame.policy == p].cost_late.sum() / frame[frame.policy == p].cost.sum())
+        for p in DELTA_ZOO
+        if p in set(frame.policy)
+    }
+    summary["unit_risk"] = delta_unit_risk(cfg, h)
+    return finish(name, cfg, summary, frame)
+
+
+def delta_unit_risk(cfg: DictConfig, heartbeat_windows: int) -> dict[str, Any]:
+    """kai_cdc on every test unit of every fold from the whole-stream replay (not the DES block):
+    per α the mean per-unit share of windows whose held decision differs from f_raw's, a
+    percentile CI resampling units, and τ̂ and the monotonisation gap mean(L̃ − L) per fold.
+    Descriptive only: the guarantee is on the expectation over exchangeable units."""
+    from kai.certify import delta as dl
+    from kai.tasks.pipeline import Table
+
+    alphas = tuple(float(a) for a in cfg.alphas)
+    losses: dict[float, list[float]] = {a: [] for a in alphas}
+    out: dict[str, Any] = {"tau": {}, "monotonisation_gap": {}}
+    for fold in fold_dirs(cfg)[: cfg.get("max_folds")]:
+        t = Table.load(fold / "table.npz")
+        st = ev.delta_state(t, alphas, fold, heartbeat_windows)
+        if not st:
+            continue
+        test = t.of("test")
+        for a in alphas:
+            lu = dl.unit_losses(st["cdc_held"][a][test], t.yhat[test, 0], t.bearing_id[test])
+            losses[a] += lu.tolist()
+            out["tau"].setdefault(str(a), {})[fold.name] = st["cdc_tau"][a]
+            out["monotonisation_gap"].setdefault(str(a), {})[fold.name] = st["cdc_gap"][a]
+    rng = np.random.default_rng(int(cfg.seed))
+    for a, v in losses.items():
+        if not v:
+            continue
+        arr = np.asarray(v)
+        boot = [float(arr[rng.integers(len(arr), size=len(arr))].mean()) for _ in range(2000)]
+        out[str(a)] = {
+            "n_units": len(arr),
+            "mean": float(arr.mean()),
+            "ci_lo": float(np.percentile(boot, 2.5)),
+            "ci_hi": float(np.percentile(boot, 97.5)),
+            "max_unit": float(arr.max()),
+        }
+    return out
+
+
 EXPERIMENTS = (
     e1_profile,
     e2_certificate,
@@ -2119,6 +2237,7 @@ EXPERIMENTS = (
     e5_ablation,
     e5pi_ablation_slow_edge,
     e3s_slow_edge,
+    e3x_delta,
     e3k_crossover,
     e3d_measured,
     e6_drift,

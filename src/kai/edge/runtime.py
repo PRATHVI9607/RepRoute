@@ -18,6 +18,7 @@ from pathlib import Path
 
 import msgpack
 import numpy as np
+import onnxruntime as ort
 import psutil
 
 from kai.certify.aci import AdaptiveLambda, AuditSampler
@@ -29,13 +30,15 @@ from kai.contracts.decision_trace import DecisionTraceWriter, TraceProvenance
 from kai.contracts.representation import REP_CODES
 from kai.contracts.schemas import EnergyModel, Prices, Variant
 from kai.edge.bundle import Bundle
-from kai.link.framing import PING_CODE, read_reply
+from kai.edge.delta import DELTA_MODES, DeltaGate, DeltaMode
+from kai.link.framing import DECISION_CODE, PING_CODE, read_reply
 from kai.link.traces import HarmonicMeanEstimator
 from kai.select.base import NO_REP, Decision, Mission, Selector, Window
 from kai.select.cost import CostModel, Profiles, State
 from kai.select.policies import CascadeSafe, GreedySafe, MpcSafe
 
-SELECTOR_NAMES = ("s1_greedy_safe", "s2_mpc_safe", "s1_cascade")
+# "b14": f_raw runs on the edge and only its decision is sent (ADR 0031, 0033)
+SELECTOR_NAMES = ("s1_greedy_safe", "s2_mpc_safe", "s1_cascade", "b14")
 SPIN_S = 2e-3  # the last stretch of a pacing wait yields instead of trusting a ~1 ms timer
 logger = logging.getLogger(__name__)
 
@@ -79,14 +82,41 @@ class EdgeConfig:
     defer_buffer_windows: int = 256  # store-and-forward capacity (ladder step 2)
     probe_s: float = 1.0  # an idle link forwards one cached window this often to re-measure itself
     seed: int = 0
+    delta: DeltaMode = "off"  # ADR 0033: send on change (exact) / certified suppression (cdc)
+    heartbeat_windows: int = 20
+    tau: float | None = None  # cdc threshold; None → the bundle's τ̂ for `alpha`
 
     def __post_init__(self) -> None:
         _validate_selector(self.selector)
+        if self.delta not in DELTA_MODES:
+            raise ValueError(f"unknown delta mode {self.delta!r}; expected one of {DELTA_MODES}")
+        if self.delta != "off" and self.selector != "b14":
+            raise ValueError("delta coding needs the edge decision: selector='b14'")
         if self.selector == "s1_cascade" and (self.use_aci or self.use_drift):
             raise ValueError("the cascade certificate supports neither ACI nor the drift monitor")
 
 
 MIN_SAMPLE_BYTES = 1000  # smaller frames cannot measure throughput (see `Edge._acks`)
+
+
+def _f_raw_session(bundle: Bundle) -> ort.InferenceSession:
+    opts = ort.SessionOptions()
+    opts.intra_op_num_threads = 1
+    return ort.InferenceSession(
+        (bundle.path / "f_raw.onnx").read_bytes(), opts, providers=["CPUExecutionProvider"]
+    )
+
+
+def delta_gate(bundle: Bundle, cfg: EdgeConfig) -> DeltaGate:
+    """The send-on-change gate of this run; refuses a cdc run the bundle cannot support."""
+    model, tau = bundle.delta, cfg.tau
+    if cfg.delta == "cdc":
+        if model is None:
+            raise ValueError("this bundle has no persistence weights (delta.json): rebuild it")
+        if tau is None and cfg.alpha not in model.tau:
+            raise ValueError(f"delta.json is calibrated for α in {sorted(model.tau)}")
+        tau = model.tau[cfg.alpha] if tau is None else tau
+    return DeltaGate(cfg.delta, cfg.heartbeat_windows, -1.0 if tau is None else tau, model)
 
 
 class NeedsBundleError(RuntimeError):
@@ -142,7 +172,7 @@ class Edge:
         self,
         bundle: Bundle,
         cfg: EdgeConfig,
-        selector: Selector,
+        selector: Selector | None,
         reader: asyncio.StreamReader,
         writer: asyncio.StreamWriter,
         trace_writer: DecisionTraceWriter | None = None,
@@ -153,7 +183,7 @@ class Edge:
         self.trace_writer = trace_writer
         self.retain_records = retain_records
         self._trace_pending: set[int] = set()
-        self.certifier = build_certifier(bundle, cfg)
+        self.certifier = None if cfg.selector == "b14" else build_certifier(bundle, cfg)
         self.audit = AuditSampler(cfg.p_audit, np.random.default_rng([cfg.seed, 7]))
         self.est = HarmonicMeanEstimator(cfg.initial_bps)
         self.rtt_ms = 0.0
@@ -169,6 +199,10 @@ class Edge:
         self.records: dict[int, dict] = {}
         self.needs_bundle = False
         self._free = np.zeros(0, dtype=bool)  # the cascade's free set of the current window
+        if cfg.selector == "b14" and trace_writer is not None:
+            raise ValueError("the b14 edge decision has no decision trace")
+        self._f_raw = _f_raw_session(bundle) if cfg.selector == "b14" else None
+        self._gate = delta_gate(bundle, cfg) if cfg.selector == "b14" else None
 
     # --- transport --------------------------------------------------------------------------
     async def _send(self, window_id: int, rep_code: int, chash: bytes, payload: bytes) -> float:
@@ -242,6 +276,9 @@ class Edge:
                 self.needs_bundle = True
                 continue
             rec = self.records[window_id]
+            if reply.status == "STALE":  # the cloud holds a newer decision and ignored this frame
+                rec["stale"] = True
+                continue
             if reply.status != "OK":  # the cloud could not decode it: no decision, no latency
                 rec["cloud_error"] = reply.status
                 continue
@@ -249,12 +286,13 @@ class Edge:
                 rec["latency_ms"] = (now - rec["t_arrive"]) * 1000.0 - self.rtt_ms / 2.0
                 rec["decision"] = reply.decision
                 rec["cloud_ms"] = reply.cloud_ms
-                if rec.pop("agree_pending", False):  # raw agrees with itself, once acked (des)
+                # raw agrees with itself, once acked (des)
+                if rec.pop("agree_pending", False) and self.certifier is not None:
                     self.certifier.feedback(False)
             if reply.disagreed >= 0:
                 rec["disagreed"] = reply.disagreed
                 # the certificate covers certified decisions only (kai.link.des)
-                if rec["flag"] == "certified":
+                if rec["flag"] == "certified" and self.certifier is not None:
                     self.certifier.feedback(bool(reply.disagreed))
 
     # --- the loop ---------------------------------------------------------------------------
@@ -278,7 +316,75 @@ class Edge:
         core = psutil.Process().cpu_num()
         return min(psutil.cpu_percent(None, percpu=True)[core] / 100.0, 0.95)
 
-    async def run(self, windows: np.ndarray, window_ids: np.ndarray) -> list[dict]:  # noqa: PLR0915
+    async def run_b14(self, windows: np.ndarray, window_ids: np.ndarray) -> list[dict]:
+        """b14 (f_raw on the edge) with optional send-on-change (ADR 0033). A frame carries the
+        decision byte; its window_id is the sequence number. Per window the record holds `f_raw`,
+        `sent`, `held` (what the cloud holds after it) and `eff_latency_ms`: a silent window is
+        served by the frame of the last sending window, so its latency is that frame's completion
+        minus its own arrival, floored at 0 (None if that frame never arrived)."""
+        assert self._f_raw is not None
+        assert self._gate is not None
+        cfg, gate = self.cfg, self._gate
+        await self.measure_rtt()
+        acks = asyncio.create_task(self._acks())
+        sender = asyncio.create_task(self._sender())
+        period_s = cfg.period_ms / 1000.0
+        t_start = self._last_ack = _now_s()
+        try:
+            for n, (x, wid) in enumerate(zip(windows, window_ids.tolist(), strict=True)):
+                t_arrive = t_start + n * period_s
+                await asyncio.sleep(max(0.0, t_arrive - _now_s()))
+                t_work = _now_s()
+                raw = self.bundle.reps[0]  # the cloud's input to f_raw: int16 round trip, scaled
+                xf = raw.decode_for_head(raw.encode(x))[None, None, :].astype(np.float32)
+                logits = self._f_raw.run(None, {"x": xf})[0]
+                d = int(logits[0].argmax())
+                send, score = gate.step(d)
+                rec = {
+                    "window_id": wid, "t_arrive": t_arrive, "f_raw": d, "sent": send,
+                    "persistence": score, "rep_code": -1, "bytes": 0, "pace_ms": 0.0,
+                    "flag": "certified", "payload_bytes": None, "live_wire_bytes": None,
+                }  # fmt: skip
+                self.records[wid] = rec
+                if send:
+                    rec["rep_code"], rec["payload_bytes"] = DECISION_CODE, 1
+                    rec["live_wire_bytes"] = rec["bytes"] = 1 + fr.OVERHEAD_BYTES
+                    rec["pace_ms"] = await self._send(wid, DECISION_CODE, b"\0" * 4, bytes([d]))
+                    rec["pace_ms"] *= 1e3
+                rec["edge_ms"] = (_now_s() - t_work) * 1000.0
+            await self._flush_tx(sender)
+            await self._drain(acks)
+        finally:
+            sender.cancel()
+            await self._close(acks)
+        return self._with_held(window_ids)
+
+    def _with_held(self, window_ids: np.ndarray) -> list[dict]:
+        held, last = -1, None  # what the cloud holds; the last sending window's record
+        out = []
+        for w in window_ids.tolist():
+            rec = self.records[w]
+            if rec["sent"]:
+                last = rec
+                if "decision" in rec:  # delivered: the cloud's own reply
+                    held = rec["decision"]
+            rec["held"] = held
+            rec["eff_latency_ms"] = (
+                max(0.0, last["t_arrive"] + last["latency_ms"] / 1e3 - rec["t_arrive"]) * 1e3
+                if last is not None and "latency_ms" in last and not rec["sent"]
+                else rec.get("latency_ms")
+                if rec["sent"]
+                else None
+            )
+            rec["late"] = (
+                rec["eff_latency_ms"] is None or rec["eff_latency_ms"] > self.cfg.deadline_ms
+            )
+            out.append(rec)
+        return out
+
+    async def run(self, windows: np.ndarray, window_ids: np.ndarray) -> list[dict]:  # noqa: PLR0912, PLR0915
+        if self.cfg.selector == "b14":
+            return await self.run_b14(windows, window_ids)
         psutil.cpu_percent(None, percpu=True)  # prime: the first reading would be 0.0
         await self.measure_rtt()
         acks = asyncio.create_task(self._acks())
@@ -376,6 +482,8 @@ class Edge:
     ) -> tuple[Decision, np.ndarray, np.ndarray | None]:
         """Select-then-encode. A cascade serves the window from its free set when it can, and
         only then pays for the probe and the predictor (ADR 0011)."""
+        assert self.certifier is not None  # b14 never decides here
+        assert self.selector is not None
         pre = getattr(self.selector, "select_without_scores", None)
         if pre is not None:
             self._free = self.certifier.free_set(len(self.bundle.reps))
@@ -424,13 +532,15 @@ class Edge:
         selected_rep = next(
             (rep.rep_id for rep in reps if REP_CODES.get(rep.rep_id) == selected_code), None
         )
-        threshold = self.certifier.threshold
+        threshold = self.certifier.threshold if self.certifier is not None else None
         if isinstance(threshold, np.ndarray):
             threshold_value: float | list[float | None] | None = [
                 float(v) if math.isfinite(float(v)) else None for v in threshold
             ]
         else:
-            threshold_value = float(threshold) if np.isfinite(threshold) else None
+            threshold_value = (
+                float(threshold) if threshold is not None and np.isfinite(threshold) else None
+            )
         transmission_status = (
             "delivered"
             if "latency_ms" in rec
@@ -557,6 +667,8 @@ async def run_edge(
         raise ValueError("decision trace output requires explicit run provenance")
     if not retain_records and decision_trace is None:
         raise ValueError("stream-only execution requires a decision trace output")
+    if cfg.selector == "b14":
+        delta_gate(bundle, cfg)  # fail before a connection is open
     for attempt in range(60):  # the cloud may still be loading its models when the edge starts
         try:
             reader, writer = await asyncio.open_connection(host, port)
@@ -573,7 +685,8 @@ async def run_edge(
     edge = Edge(
         bundle,
         cfg,
-        selector or build_selector(bundle, cfg, prices, energy),
+        selector
+        or (None if cfg.selector == "b14" else build_selector(bundle, cfg, prices, energy)),
         reader,
         writer,
         trace_writer=trace_writer,

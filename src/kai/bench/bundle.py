@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import logging
 import shutil
 import subprocess
 import tempfile
@@ -14,13 +15,15 @@ import numpy as np
 import pandas as pd
 
 from kai.bench.calibrate import ALPHAS, calibrate, cascade_certificate
-from kai.bench.evaluate import scored_fold
-from kai.certify import crc
-from kai.contracts.schemas import BundleManifest, EnergyModel, Prices, RepProfile
+from kai.bench.evaluate import CDC_GRID, DELTA_HEARTBEAT_WINDOWS, scored_fold
+from kai.certify import crc, delta
+from kai.contracts.schemas import PARTITIONS, BundleManifest, EnergyModel, Prices, RepProfile
 from kai.edge.bundle import bundle_id_of, sha256_file
+from kai.edge.delta import DeltaModel
 from kai.reps.registry import load_menu
 from kai.select.base import Mission
 from kai.select.cost import Overheads
+from kai.tasks.pipeline import Table
 from kai.tasks.train import ONNX_OPSET
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -62,6 +65,29 @@ class BundleMeta:
         return BundleMeta(
             dataset_id, fold_dir.parent.name, int(repeat), int(fold), int(seed[1:]), sample_rate_hz
         )
+
+
+def _write_delta(table: Table, alphas: tuple[float, ...], path: Path) -> None:
+    """ADR 0033: persistence weights fitted on ptrain, τ̂ per α calibrated on calib (the same grid
+    and heartbeat as the E3Δ simulation). Skipped, with a warning, if the fold cannot support it
+    (no stream structure or one class): the exploratory policies need it, nothing else does."""
+    try:
+        o = delta.order(table.bearing_id, table.window_id)
+        unit, part = table.bearing_id[o], table.partition[o]
+        d = table.yhat[o, 0].astype(np.int64)
+        first, k = delta.first_mask(unit), int(d.max()) + 1
+        W, b = delta.persistence_weights(d, first, part == PARTITIONS.index("ptrain"), k)
+        p = delta.table_from_weights(W, b, d, first, k)
+        calib = part == PARTITIONS.index("calib")
+        tau = {
+            a: delta.cdc_calibrate(d, first, unit, p, calib, a, CDC_GRID, DELTA_HEARTBEAT_WINDOWS)[
+                0
+            ]
+            for a in alphas
+        }
+        DeltaModel(k, W, b, DELTA_HEARTBEAT_WINDOWS, tau).dump(path)
+    except Exception as err:  # exploratory block: never break the bundle
+        logging.getLogger(__name__).warning("no delta.json in this bundle: %s", err)
 
 
 def build_bundle(
@@ -119,6 +145,7 @@ def build_bundle(
             indent=1,
         )
     )
+    _write_delta(table, alphas, tmp / "delta.json")
     phi_cal = table.phi[table.of("calib")]
     np.save(tmp / "phi_ref.npy", phi_cal[:: max(1, len(phi_cal) // 2000)])
 

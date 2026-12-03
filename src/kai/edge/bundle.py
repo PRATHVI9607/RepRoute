@@ -15,6 +15,7 @@ import numpy as np
 
 from kai.certify.predictor import Predictor
 from kai.contracts.schemas import BundleManifest, EnergyModel, LambdaTable, Prices, RepProfile
+from kai.edge.delta import DeltaModel
 from kai.reps.base import BaseRep
 from kai.reps.registry import load_menu
 from kai.select.base import Mission
@@ -48,6 +49,7 @@ class Bundle:
     calib_m: np.ndarray  # V0 first-loss thresholds of the calibration windows (for ACI)
     phi_ref: np.ndarray  # probe features of calibration windows (drift reference)
     cascade: dict[float, tuple[np.ndarray, float]] | None = None  # α → (prior, λ), ADR 0011
+    delta: DeltaModel | None = None  # ADR 0033 persistence weights and τ̂ per α
 
 
 def load_bundle(path: Path, lock_file: Path | None = None) -> Bundle:
@@ -90,4 +92,5 @@ def load_bundle(path: Path, lock_file: Path | None = None) -> Bundle:
             float(a): (np.array([np.inf if v is None else v for v in e["prior"]]), float(e["lam"]))
             for a, e in cascade.items()
         },
+        delta=DeltaModel.load(path / "delta.json") if "delta.json" in manifest.files else None,
     )

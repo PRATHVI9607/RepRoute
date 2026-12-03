@@ -1,0 +1,101 @@
+{
+ "n_folds": 5,
+ "mean": {
+  "b14_delta": {
+   "cost": 293.160836,
+   "bytes": 10.121,
+   "risk_all": 0.0,
+   "slo_violation": 0.002281,
+   "rate_silent": 0.651,
+   "slo_violation_silent": 0.000809,
+   "slo_violation_sent": 0.005029
+  },
+  "b14_edge_inference": {
+   "cost": 597.918168,
+   "bytes": 29.0,
+   "risk_all": 0.0,
+   "slo_violation": 0.00489,
+   "rate_silent": NaN,
+   "slo_violation_silent": NaN,
+   "slo_violation_sent": NaN
+  },
+  "kai_cdc": {
+   "cost": 261.657915,
+   "bytes": 8.601722,
+   "risk_all": 0.044556,
+   "slo_violation": 0.002045,
+   "rate_silent": 0.703389,
+   "slo_violation_silent": 0.000798,
+   "slo_violation_sent": 0.005002
+  }
+ },
+ "reduction_vs_b14": {
+  "b14_edge_inference": 0.0,
+  "b14_delta": 0.5096973933251538,
+  "kai_cdc": 0.5623850732336794
+ },
+ "per_link": {
+  "3g_synth": {
+   "b14_edge_inference": 0.0,
+   "b14_delta": 0.6474838203942259,
+   "kai_cdc": 0.6988142112089386
+  },
+  "4g_synth": {
+   "b14_edge_inference": 0.0,
+   "b14_delta": 0.6467559808948118,
+   "kai_cdc": 0.699013886920123
+  },
+  "5g_synth": {
+   "b14_edge_inference": 0.0,
+   "b14_delta": 0.6439260020225559,
+   "kai_cdc": 0.6923387768995095
+  },
+  "markov_bursty": {
+   "b14_edge_inference": 0.0,
+   "b14_delta": 0.651,
+   "kai_cdc": 0.7033888888888888
+  },
+  "static": {
+   "b14_edge_inference": 0.0,
+   "b14_delta": 0.651,
+   "kai_cdc": 0.7033888888888888
+  },
+  "ucc4g_car": {
+   "b14_edge_inference": 0.0,
+   "b14_delta": 0.4482016269560869,
+   "kai_cdc": 0.49562517407405904
+  },
+  "ucc4g_pedestrian": {
+   "b14_edge_inference": 0.0,
+   "b14_delta": 0.5318630155570082,
+   "kai_cdc": 0.59046022257466
+  },
+  "ucc4g_static": {
+   "b14_edge_inference": 0.0,
+   "b14_delta": 0.586317290443439,
+   "kai_cdc": 0.6369709337803218
+  }
+ },
+ "per_alpha": {
+  "0.02": {
+   "rate_silent": 0.6593333333333332,
+   "risk_all": 0.006166666666666667
+  },
+  "0.05": {
+   "rate_silent": 0.7073333333333334,
+   "risk_all": 0.04466666666666666
+  },
+  "0.1": {
+   "rate_silent": 0.7435,
+   "risk_all": 0.08283333333333334
+  }
+ },
+ "b14_delta/cost_reduction_vs_b14": 0.5096973933251541,
+ "b14_delta/cost_reduction_vs_b14_ci_lo": 0.4769037075880066,
+ "b14_delta/cost_reduction_vs_b14_ci_hi": 0.5563939689996981,
+ "kai_cdc/cost_reduction_vs_b14": 0.5623850732336793,
+ "kai_cdc/cost_reduction_vs_b14_ci_lo": 0.5312461915422675,
+ "kai_cdc/cost_reduction_vs_b14_ci_hi": 0.5923871090389652,
+ "kai_cdc/frames_saved_vs_b14_delta": 0.15011142948105727,
+ "late_cap_factor": 10.0
+}

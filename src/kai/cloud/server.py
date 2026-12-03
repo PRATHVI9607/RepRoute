@@ -8,6 +8,7 @@ import json
 import logging
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 import typer
@@ -16,7 +17,7 @@ from kai.cloud.heads import HeadZoo
 from kai.contracts import frame as fr
 from kai.contracts.representation import RAW_REP_ID, REP_CODES
 from kai.edge.bundle import load_bundle
-from kai.link.framing import PING_CODE, Reply, pack_reply, read_frame
+from kai.link.framing import DECISION_CODE, PING_CODE, Reply, pack_reply, read_frame
 
 RAW_CODE = REP_CODES[RAW_REP_ID]
 TelemetryCallback = Callable[[int, str, int, float, float, float], None]
@@ -24,24 +25,38 @@ TelemetryEvent = tuple[int, str, int, float, float, float]
 logger = logging.getLogger(__name__)
 
 
+@dataclass
+class Hold:
+    """What the cloud holds for one stream (connection): the last edge decision and the sequence
+    number (frame window_id) it came with. Frames older than `seq` are ignored (ADR 0033)."""
+
+    seq: int = -1
+    decision: int = -1
+
+
 class CloudServer:
     def __init__(self, zoo: HeadZoo, on_decision: TelemetryCallback | None = None) -> None:
         self.zoo = zoo
+        self.hold = Hold()  # the stream of `handle`; `serve_client` makes one per connection
         self.frames = 0
         self.on_decision = on_decision
 
-    def handle(self, frame: fr.Frame, pending: dict[int, dict[int, int]]) -> Reply:
+    def handle(
+        self, frame: fr.Frame, pending: dict[int, dict[int, int]], hold: Hold | None = None
+    ) -> Reply:
         """Decide one frame. `pending` pairs the two copies of an audited window."""
-        reply, event = self._decide(frame, pending)
+        reply, event = self._decide(frame, pending, hold or self.hold)
         self._emit(event)
         return reply
 
     def _decide(
-        self, frame: fr.Frame, pending: dict[int, dict[int, int]]
+        self, frame: fr.Frame, pending: dict[int, dict[int, int]], hold: Hold
     ) -> tuple[Reply, TelemetryEvent | None]:
         """The reply plus the telemetry event, which the caller emits once the reply is sent."""
         if frame.rep_code == PING_CODE:
             return Reply(frame.window_id, PING_CODE, "PONG"), None
+        if frame.rep_code == DECISION_CODE:  # the edge decided (b14, ADR 0033): hold, no head
+            return self._hold_decision(frame, hold)
         rep = self.zoo.by_hash.get(frame.contract_hash)
         if rep is None or REP_CODES[rep.rep_id] != frame.rep_code:
             # the edge runs a codec or encoder version this cloud holds no head for
@@ -70,6 +85,16 @@ class CloudServer:
             pending.pop(next(iter(pending)))
         return Reply(frame.window_id, frame.rep_code, "OK", decision, cloud_ms, disagreed), event
 
+    def _hold_decision(self, frame: fr.Frame, hold: Hold) -> tuple[Reply, TelemetryEvent | None]:
+        if len(frame.payload) != 1:
+            return Reply(frame.window_id, frame.rep_code, "BAD_PAYLOAD"), None
+        if frame.window_id < hold.seq:  # older than what is held: ignore, reply with the hold
+            return Reply(frame.window_id, frame.rep_code, "STALE", hold.decision), None
+        hold.seq, hold.decision = frame.window_id, frame.payload[0]
+        self.frames += 1
+        event = (frame.window_id, "edge_decision", hold.decision, 0.0, 0.0, 0.0)
+        return Reply(frame.window_id, frame.rep_code, "OK", hold.decision), event
+
     def _emit(self, event: TelemetryEvent | None) -> None:
         if self.on_decision is None or event is None:
             return
@@ -87,9 +112,10 @@ class CloudServer:
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
     ) -> None:
         pending: dict[int, dict[int, int]] = {}
+        hold = Hold()
         try:
             while True:
-                reply, event = self._decide(await read_frame(reader), pending)
+                reply, event = self._decide(await read_frame(reader), pending, hold)
                 writer.write(pack_reply(reply))
                 await writer.drain()
                 self._emit(event)  # after the reply: telemetry I/O must not delay the ack

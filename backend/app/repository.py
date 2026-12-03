@@ -2,12 +2,12 @@ from __future__ import annotations
 
 import ast
 import csv
-from functools import lru_cache
 import json
 import math
 import os
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -129,7 +129,7 @@ def csv_records(path: Path) -> tuple[list[dict[str, Any]] | None, str | None]:
 
 
 def timestamp(path: Path) -> str:
-    return datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat()
+    return datetime.fromtimestamp(path.stat().st_mtime, UTC).isoformat()
 
 
 def display_path(path: Path) -> str:

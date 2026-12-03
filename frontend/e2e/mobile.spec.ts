@@ -1,0 +1,17 @@
+import { expect, test } from '@playwright/test'
+import { watchErrors } from './helpers'
+
+test('demo is usable on a phone viewport', async ({ page }) => {
+  const errors = watchErrors(page)
+  await page.goto('/')
+  await expect(page.getByTestId('kpi-cost')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Play replay' })).toBeVisible()
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(overflow).toBeLessThanOrEqual(1)
+  await page.getByRole('button', { name: 'Open navigation' }).click()
+  await expect(page.getByRole('link', { name: 'Live Demo' })).toBeVisible()
+  await page.screenshot({ path: 'e2e/screenshots/demo-mobile-nav.png' })
+  await page.getByRole('button', { name: 'Close navigation' }).click({ force: true })
+  await page.screenshot({ path: 'e2e/screenshots/demo-mobile.png', fullPage: true })
+  errors.expectClean()
+})

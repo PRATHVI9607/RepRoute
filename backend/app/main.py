@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-import csv
-import re
 import ast
 import json
+import re
 from collections import Counter
 from functools import lru_cache
 from pathlib import Path
@@ -12,6 +11,7 @@ from typing import Any
 import yaml
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 
 from . import repository as repo
 from .schemas import (
@@ -23,8 +23,8 @@ from .schemas import (
     DecisionTraceRun,
     DecisionTraceRuns,
     DecisionTraceSummary,
-    HypothesisRecord,
     HypothesesDashboard,
+    HypothesisRecord,
     NetworkDashboard,
     Overview,
     ProjectMetadata,
@@ -365,7 +365,7 @@ def processed_data(config: dict[str, Any], stem: str) -> dict[str, Any]:
             return {
                 "available": True,
                 "path": repo.display_path(path),
-                "window_count": int(len(labels)),
+                "window_count": len(labels),
                 "class_distribution": {str(key): count for key, count in sorted(distribution.items())},
                 "dataset_id": str(archive["dataset_id"].item()),
                 "sample_rate_hz": float(archive["sample_rate_hz"].item()),
@@ -1419,4 +1419,94 @@ def hypotheses_source() -> dict[str, Any]:
         "status": "available" if path.is_file() else "unavailable",
         "content": path.read_text(encoding="utf-8") if path.is_file() else None,
         "source": repo.display_path(path),
+    }
+
+
+# ---- Demo replay, E3-delta simulation results and confirmatory verdicts (read-only) ----------------
+DEMO_POLICIES = ("b14", "b14_delta", "kai_cdc")
+
+
+class DemoWindow(BaseModel):
+    window_id: int
+    t_s: float
+    label: int = Field(ge=0, le=4)
+    f_raw: int = Field(ge=0, le=4)
+    held: int | None = Field(ge=0, le=4)
+    sent: bool
+    wire_bytes: int = Field(ge=0)
+    latency_ms: float | None = None
+    late: bool
+
+
+def _demo_file(name: str) -> Path:
+    path = repo.safe_path(repo.DATA_ROOT, Path("experiments") / "demo" / name)
+    if path is None or not path.is_file():
+        raise HTTPException(404, detail=f"Demo artifact experiments/demo/{name} is not available.")
+    return path
+
+
+@app.get("/api/demo/summary")
+def demo_summary() -> dict[str, Any]:
+    value = repo.read_json(_demo_file("summary.json"))
+    if not isinstance(value, dict) or not isinstance(value.get("policies"), dict):
+        raise HTTPException(422, detail="Demo summary is malformed.")
+    return value
+
+
+@app.get("/api/demo/stream/{policy}")
+def demo_stream(policy: str) -> dict[str, Any]:
+    if policy not in DEMO_POLICIES:
+        raise HTTPException(404, detail=f"Unknown demo policy; expected one of {', '.join(DEMO_POLICIES)}.")
+    windows = []
+    for number, line in enumerate(_demo_file(f"{policy}.jsonl").read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            windows.append(DemoWindow.model_validate_json(line).model_dump())
+        except ValueError as error:
+            raise HTTPException(422, detail=f"{policy}.jsonl line {number} is invalid: {error.__class__.__name__}.") from error
+    return {"policy": policy, "n_windows": len(windows), "windows": windows}
+
+
+@app.get("/api/delta-results")
+def delta_results() -> dict[str, Any]:
+    items = []
+    for path in sorted(repo.DATA_ROOT.glob("transfer/*/experiments/e3_delta/summary.json")):
+        value = repo.read_json(path)
+        if isinstance(value, dict):
+            items.append({"dataset": path.parents[2].name, "summary": value})
+    return {
+        "status": "exploratory",
+        "note": "E3-delta (ADR 0033) was decided after the confirmatory results were seen; the pre-registered E3 zoo is unchanged.",
+        "datasets": items,
+    }
+
+
+_VERDICT_COLUMNS = ("hypothesis", "threshold", "p", "holm_p", "nb_p", "verdict")
+
+
+@app.get("/api/confirmatory/{dataset}")
+def confirmatory(dataset: str) -> dict[str, Any]:
+    if not re.fullmatch(r"[a-z0-9_]+", dataset):
+        raise HTTPException(422, detail="Invalid dataset name.")
+    path = repo.safe_path(repo.DATA_ROOT, Path("docs/research") / f"results-{dataset}.md")
+    if path is None or not path.is_file():
+        raise HTTPException(404, detail=f"No confirmatory report for {dataset}.")
+    section = re.split(r"(?m)^## ", "\n" + path.read_text(encoding="utf-8"))
+    body = next((s for s in section if s.startswith("Confirmatory family")), None)
+    if body is None:
+        raise HTTPException(404, detail="Report has no confirmatory family section.")
+    rows = []
+    for line in body.splitlines():
+        cells = [c.strip().replace("**", "") for c in line.strip().strip("|").split("|")]
+        if line.startswith("|") and len(cells) == len(_VERDICT_COLUMNS) and not set(cells[0]) <= set("-: "):
+            rows.append(dict(zip(_VERDICT_COLUMNS, cells, strict=True)))
+    rows = [r for r in rows if r["hypothesis"] != "hypothesis"]
+    if not rows:
+        raise HTTPException(422, detail="Confirmatory table could not be read.")
+    return {
+        "dataset": dataset,
+        "heading": body.splitlines()[0],
+        "rows": rows,
+        "source": f"docs/research/results-{dataset}.md",
     }

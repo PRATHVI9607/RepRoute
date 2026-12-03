@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
+from app import main, repository
 from fastapi.testclient import TestClient
 
-from app import main, repository
 from kai.contracts.decision_trace import DecisionTraceWriter, TraceProvenance
 
 client = TestClient(main.app)
@@ -131,7 +133,8 @@ def test_dashboard_endpoints_return_structured_responses() -> None:
         assert response.headers["content-type"].startswith("application/json")
 
 
-def test_decision_trace_is_explicitly_unavailable_without_decision_log() -> None:
+def test_decision_trace_is_explicitly_unavailable_without_decision_log(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(repository, "DATA_ROOT", tmp_path)  # no fold tables, whatever is on disk
     response = client.get("/api/decisions?experiment=not-a-real-experiment")
     assert response.status_code == 200
     assert response.json()["status"] == "unavailable"
@@ -287,7 +290,8 @@ def test_dataset_classification_and_processing_are_separate() -> None:
     assert response.status_code == 200
     body = response.json()
     by_id = {row["id"]: row for row in body}
-    assert len(body) == 9
+    assert len(body) == len({row["id"] for row in body})  # one row per dataset, whatever is configured
+    assert {"pu-v1", "har-v1", "hust-v1", "sleepedf-v2", "ptbxl-v1", "hmc-v1", "icentia-v1", "uored-v1"} <= set(by_id)
     assert by_id["pu-v1"]["designation"] == "primary benchmark"
     assert by_id["pu-v1"]["configuration_variants"] == ["pu", "pu16k"]
     assert {row["window_samples"] for row in by_id["pu-v1"]["window_variants"]} == {4096, 16384}
@@ -299,7 +303,7 @@ def test_dataset_classification_and_processing_are_separate() -> None:
     assert by_id["icentia-v1"]["designation"] == "additional ECG dataset"
     assert by_id["uored-v1"]["designation"] == "transfer bearing"
     assert all(row["configured_status"] == "configured" for row in body)
-    assert all(row["processed_status"] == "not present" for row in body)
+    assert all(row["processed_status"] in {"processed", "not present"} for row in body)  # depends on local data
     assert by_id["hmc-v1"]["evaluated_status"] == "not evaluated"
     assert by_id["har-v1"]["evaluated_status"] == "evaluated"
 
@@ -308,15 +312,16 @@ def test_registry_metadata_resolution_and_run_count_reconciliation() -> None:
     overview_response = client.get("/api/overview")
     assert overview_response.status_code == 200
     overview = overview_response.json()
-    assert overview["registry_counts"] == {
-        "root_paderborn": 164,
-        "transfer": 191,
-        "total_readable": 355,
-        "source": "experiments/registry.parquet plus transfer/*/experiments/registry.parquet",
-        "report_snapshot_runs": 164,
-        "report_snapshot_source": "docs/research/results.md header; generated Paderborn report",
-    }
-    assert overview["run_count"] == 355
+    import pyarrow.parquet as pq
+
+    counts = overview["registry_counts"]
+    transfer = sum(pq.read_metadata(f).num_rows for f in repository.DATA_ROOT.glob("transfer/*/experiments/registry.parquet"))
+    root = repository.DATA_ROOT / "experiments/registry.parquet"
+    root_rows = pq.read_metadata(root).num_rows if root.exists() else 0
+    assert counts["root_paderborn"] == root_rows
+    assert counts["transfer"] == transfer  # counted from disk: grows with every new dataset
+    assert counts["total_readable"] == root_rows + transfer == overview["run_count"]
+    assert counts["source"] == "experiments/registry.parquet plus transfer/*/experiments/registry.parquet"
     runs = client.get("/api/experiments?dataset=har-v1&limit=2").json()["items"]
     assert runs
     assert all(row["registry_workspace"] == "har" for row in runs)
@@ -369,3 +374,48 @@ def test_network_observations_expose_source_environment_and_delivery_field() -> 
     assert "loopback" in body["measurement_classification"]
     assert "same laptop" in body["test_environment"]
     assert body["rows"][0]["delivery_rate"] == body["rows"][0]["delivered_real"]
+
+
+FIXTURE_WORK = Path(__file__).resolve().parents[2] / "frontend/tests/fixtures/work"
+
+
+@pytest.fixture
+def work(monkeypatch):
+    monkeypatch.setattr(repository, "DATA_ROOT", FIXTURE_WORK)
+    return FIXTURE_WORK
+
+
+def test_demo_summary_and_stream(work) -> None:
+    summary = client.get("/api/demo/summary").json()
+    assert set(summary["policies"]) == {"b14", "b14_delta", "kai_cdc"}
+    stream = client.get("/api/demo/stream/kai_cdc").json()
+    assert stream["n_windows"] == summary["n_windows"] == len(stream["windows"])
+    assert stream["windows"][0]["sent"] is True
+
+
+@pytest.mark.parametrize("policy", ["..%2Fsummary", "other", "B14"])
+def test_demo_stream_policy_whitelist(work, policy) -> None:
+    assert client.get(f"/api/demo/stream/{policy}").status_code == 404
+
+
+def test_demo_stream_rejects_invalid_rows(work, monkeypatch, tmp_path) -> None:
+    (tmp_path / "experiments/demo").mkdir(parents=True)
+    (tmp_path / "experiments/demo/b14.jsonl").write_text('{"window_id": 0, "label": 9}\n')
+    monkeypatch.setattr(repository, "DATA_ROOT", tmp_path)
+    assert client.get("/api/demo/stream/b14").status_code == 422
+    assert client.get("/api/demo/summary").status_code == 404
+
+
+def test_delta_results_lists_datasets_from_folders(work) -> None:
+    body = client.get("/api/delta-results").json()
+    assert body["status"] == "exploratory"
+    assert [d["dataset"] for d in body["datasets"]] == ["har", "shhs"]
+    assert "kai_cdc/cost_reduction_vs_b14_ci_lo" in body["datasets"][1]["summary"]
+
+
+def test_confirmatory_verdicts_as_written(work) -> None:
+    body = client.get("/api/confirmatory/shhs").json()
+    verdicts = {r["hypothesis"]: r["verdict"] for r in body["rows"]}
+    assert verdicts == {"S-H3′": "not supported", "S-H2a": "supported", "S-H5": "supported", "S-H6": "supported"}
+    assert client.get("/api/confirmatory/..%2Fx").status_code in (404, 422)
+    assert client.get("/api/confirmatory/nope").status_code == 404
