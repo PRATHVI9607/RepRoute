@@ -79,6 +79,8 @@ def _build(rep_id: str, p: dict[str, Any], directory: Path) -> BaseRep:  # noqa:
         return Summary(n)
     if rep_id in LOGMEL_GRID:
         return LogMel(rep_id, n, p["sample_rate_hz"], p["n_mels"], p["n_frames"])
+    if rep_id not in MENU_ORDER:
+        raise ValueError(f"unknown representation {rep_id!r}; expected one of {MENU_ORDER}")
     from kai.reps.latent import OnnxLatent, OnnxVQ  # onnxruntime only when a learned rep is used
 
     onnx_bytes = (directory / f"{rep_id}.onnx").read_bytes()

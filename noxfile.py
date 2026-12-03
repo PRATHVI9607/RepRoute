@@ -35,3 +35,37 @@ def tests(session: nox.Session) -> None:
 def edge_smoke(session: nox.Session) -> None:
     """The edge plane must import and run without torch / sklearn / pandas / scipy / lightgbm."""
     session.run("python", "scripts/verify_env.py", "--edge-only")
+
+
+@nox.session
+def semgrep(session: nox.Session) -> None:
+    """Project rules for failure shapes earlier reviews caught (.semgrep.yml)."""
+    session.run(
+        "semgrep",
+        "scan",
+        "--config",
+        ".semgrep.yml",
+        "--error",
+        "--metrics=off",
+        "src",
+        "backend/app",
+        "scripts",
+    )
+
+
+@nox.session
+def warnings(session: nox.Session) -> None:
+    """Every warning is an error: a warning is a decision to make, not noise."""
+    # the one accepted warning: the MLP predictor on toy fixtures; fit settings are frozen by
+    # FIT_VERSION (ADR 0034). Later -W flags take precedence.
+    session.run(
+        "pytest", "-W", "error", "-W", "ignore::sklearn.exceptions.ConvergenceWarning",
+        "--strict-config", "-p", "no:cacheprovider", "--no-cov",
+    )  # fmt: skip
+
+
+@nox.session
+def mutation(session: nox.Session) -> None:
+    """Would the tests notice a wrong line? Slow: nightly only ([tool.mutmut] in pyproject)."""
+    session.run("mutmut", "run", *session.posargs)
+    session.run("mutmut", "results")

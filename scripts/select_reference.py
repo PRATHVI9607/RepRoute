@@ -19,7 +19,7 @@ from sklearn.model_selection import GroupKFold
 
 from kai.bench.config import load_config, work
 from kai.contracts.windows import WindowSet
-from kai.data.splits import load_manifest, partition_mask
+from kai.data.splits import find_manifest, load_manifest, partition_mask
 from kai.tasks import train as tr
 
 OUT = Path(__file__).resolve().parents[1] / "experiments" / "model_search"
@@ -28,7 +28,7 @@ OUT = Path(__file__).resolve().parents[1] / "experiments" / "model_search"
 def main(overrides: list[str]) -> None:
     cfg = load_config(overrides)
     ws = WindowSet.load(work() / cfg.dataset.windows)
-    (path,) = (work() / cfg.dataset.splits_dir).glob(f"{ws.dataset_id}_L1_*.json")
+    path = find_manifest(work() / cfg.dataset.splits_dir, f"{ws.dataset_id}_L1_*.json")
     fold = load_manifest(path).folds[0]
     m = partition_mask(ws, fold, "train")
     x, y, g = ws.x[m], ws.label[m], ws.bearing_id[m]

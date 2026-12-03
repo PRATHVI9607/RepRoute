@@ -1,0 +1,38 @@
+# Project rules for failure shapes earlier reviews caught (docs/REVIEW.md). Run: `nox -s semgrep`.
+# A deliberate exception gets `# nosemgrep: <rule-id>` and a one-line reason.
+rules:
+  - id: kai-glob-single-unpack
+    languages: [python]
+    severity: ERROR
+    message: >-
+      `(x,) = glob(...)` fails with "too many values to unpack" once a second file matches.
+      Check the count and name the directory in the error (inv 8).
+    pattern-either:
+      - pattern: ($X,) = sorted($P.glob(...))
+      - pattern: ($X,) = $P.glob(...)
+      - pattern: ($X,) = sorted(glob.glob(...))
+      - pattern: ($X,) = [$E for $V in $P.glob(...) if $C]
+
+  - id: kai-coef-row-index
+    languages: [python]
+    severity: ERROR
+    message: >-
+      A binary sklearn linear model has a single coef_ row, for classes_[1]. Indexing coef_ by
+      class raises IndexError on two-class folds. Special-case len(classes_) == 2.
+    patterns:
+      - pattern: $M.coef_[$I]
+      - pattern-not: $M.coef_[0]
+
+  - id: kai-str-sort-key
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Stringifying a caller-chosen sort field orders numbers as text ("10" < "2").
+      Sort numbers as numbers.
+    patterns:
+      - pattern-either:
+          - pattern: '$XS.sort(key=lambda $R: str($R.get($K) or $D), ...)'
+          - pattern: 'sorted($XS, key=lambda $R: str($R.get($K) or $D), ...)'
+      - metavariable-regex:
+          metavariable: $K
+          regex: ^[A-Za-z_]\w*$

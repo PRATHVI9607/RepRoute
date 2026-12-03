@@ -27,7 +27,7 @@ from kai.bench.config import load_config, work
 from kai.bench.experiments import fold_dirs
 from kai.certify.drift import DriftMonitor
 from kai.contracts.windows import WindowSet
-from kai.data.splits import load_manifest
+from kai.data.splits import find_manifest, load_manifest
 from kai.tasks.pipeline import Table
 
 OUT = Path(__file__).resolve().parents[1] / "experiments/drift_study/summary.json"
@@ -59,7 +59,7 @@ def main() -> None:
             ks.append(float(np.mean([monitor.update(p) for p in test])))
             hull.append(float(((test < ref.min(0)) | (test > ref.max(0))).any(axis=1).mean()))
         out[level] = {"ks_pooled": float(np.mean(ks)), "hull_pooled": float(np.mean(hull))}
-    (path,) = sorted((work() / cfg.dataset.splits_dir).glob(f"{cfg.dataset.id}_L2_*.json"))
+    path = find_manifest(work() / cfg.dataset.splits_dir, f"{cfg.dataset.id}_L2_*.json")
     manifest = {f"s{cfg.seed}_r{f.repeat}f{f.fold}": f for f in load_manifest(path).folds}
     for q, window in ((0.005, 100), (0.02, 100), (0.02, 50), (0.05, 100)):
         false_alarm, detection = [], []

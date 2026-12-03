@@ -30,8 +30,23 @@ gpu = ["torch>=2.14,<2.15", "torchaudio>=2.11,<2.12"]
 kai = "kai.cli:app"
 
 [dependency-groups]
-dev = ["pytest>=9", "pytest-cov", "pytest-xdist", "pytest-timeout", "hypothesis>=6.168", "ruff>=0.17",
-       "mypy>=2.4", "import-linter", "deptry", "pip-audit", "nox", "pre-commit>=4.6", "jupytext"]
+dev = [
+    "pytest>=9",
+    "pytest-cov",
+    "pytest-xdist",
+    "pytest-timeout",
+    "hypothesis>=6.168",
+    "ruff>=0.17",
+    "mypy>=2.4",
+    "import-linter",
+    "deptry",
+    "pip-audit",
+    "nox",
+    "pre-commit>=4.6",
+    "jupytext",
+    "mutmut>=3",
+    "semgrep>=1.100",
+]
 
 [tool.uv]
 default-groups = ["dev"]
@@ -63,7 +78,7 @@ src = ["src", "tests"]
 # the dashboard app is a separate project with its own requirements.txt and lint
 extend-exclude = ["backend", "frontend"]
 [tool.ruff.lint]
-select = ["E","F","I","UP","B","SIM","C4","PL","RUF","NPY","PERF","PT"]
+select = ["E","F","I","UP","B","BLE","SIM","C4","PL","RUF","NPY","PERF","PT"]
 # RUF001-003: Greek letters are the project's maths notation (α, λ, ρ, φ), not typos
 # PLC0415: lazy imports are deliberate — they keep lab dependencies out of the edge plane
 ignore = ["PLR0913", "PLR0917", "PLR2004", "PLC0415", "RUF001", "RUF002", "RUF003"]
@@ -144,3 +159,10 @@ extend_exclude = ["noxfile.py"]  # the task runner itself, installed with the de
 DEP002 = ["pyarrow", "lz4", "rich"]
 # omegaconf is hydra-core's configuration object: hydra pins it, we follow hydra's version
 DEP003 = ["omegaconf"]
+
+[tool.mutmut]
+# the correctness core; nightly via `nox -s mutation`
+paths_to_mutate = ["src/kai/certify/", "src/kai/select/", "src/kai/link/", "src/kai/edge/"]
+tests_dir = ["tests/"]
+also_copy = ["scripts/", "configs/"]  # tests read both
+pytest_add_cli_args = ["-p", "no:cacheprovider", "--no-cov", "-n", "0", "-x", "-q"]

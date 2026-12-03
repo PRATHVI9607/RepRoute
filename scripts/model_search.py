@@ -28,7 +28,7 @@ from sklearn.preprocessing import StandardScaler
 
 from kai.bench.config import work
 from kai.contracts.windows import WindowSet
-from kai.data.splits import load_manifest, partition_mask
+from kai.data.splits import find_manifest, load_manifest, partition_mask
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "experiments/model_search"
@@ -61,7 +61,7 @@ def load(window_mult: int = 1) -> WindowSet:
 
 
 def outer_folds(n: int = 5) -> list:
-    (path,) = (work() / "data/splits").glob("pu-v1_L1_*.json")  # exactly one, or stop
+    path = find_manifest(work() / "data/splits", "pu-v1_L1_*.json")  # exactly one, or stop
     return load_manifest(path).folds[:n]
 
 

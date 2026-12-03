@@ -28,6 +28,8 @@ def toy(rng: np.random.Generator, n: int = 600) -> tuple[np.ndarray, np.ndarray]
 
 
 @pytest.mark.parametrize("kind", ["mlp", "logistic"])
+# tiny synthetic data: the MLP may hit max_iter; fit settings are frozen by FIT_VERSION
+@pytest.mark.filterwarnings("ignore::sklearn.exceptions.ConvergenceWarning")
 def test_predictor_is_informative_and_round_trips(
     kind: str, rng: np.random.Generator, tmp_path
 ) -> None:
@@ -45,6 +47,8 @@ def test_predictor_is_informative_and_round_trips(
     assert np.array_equal(Predictor.load(tmp_path / "p.npz").predict(phi), g)
 
 
+# tiny synthetic data: the MLP may hit max_iter; fit settings are frozen by FIT_VERSION
+@pytest.mark.filterwarnings("ignore::sklearn.exceptions.ConvergenceWarning")
 def test_stacked_and_per_net_evaluation_agree(rng: np.random.Generator) -> None:
     phi, d = toy(rng)
     mlp = fit_predictor(phi, d, REPS, kind="mlp")

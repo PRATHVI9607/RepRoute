@@ -226,6 +226,7 @@ class Edge:
             self._tx.put_nowait((self._pace_free_at, buf))
         else:
             self.writer.write(buf)
+            await self.writer.drain()  # backpressure: a slow cloud must not grow the buffer
         self.backlog += len(buf)
         self._in_flight.append((window_id, rep_code, t_start, len(buf)))
         return pace_s
@@ -237,6 +238,7 @@ class Edge:
             release_s, buf = await self._tx.get()
             await _wait_until(release_s)
             self.writer.write(buf)
+            await self.writer.drain()
             self._tx.task_done()
 
     async def measure_rtt(self, samples: int = 5) -> float:
@@ -321,7 +323,9 @@ class Edge:
         decision byte; its window_id is the sequence number. Per window the record holds `f_raw`,
         `sent`, `held` (what the cloud holds after it) and `eff_latency_ms`: a silent window is
         served by the frame of the last sending window, so its latency is that frame's completion
-        minus its own arrival, floored at 0 (None if that frame never arrived)."""
+        minus its own arrival, floored at 0 (None if that frame never arrived). One run is one
+        unit: neither the gate nor the cloud's held decision resets inside a run (`run_edge`
+        checks this)."""
         assert self._f_raw is not None
         assert self._gate is not None
         cfg, gate = self.cfg, self._gate
@@ -472,7 +476,7 @@ class Edge:
         finally:
             sender.cancel()
             await self._close(acks)
-        self._flush_completed_traces(include_deferred=True)
+            self._flush_completed_traces(include_deferred=True)  # also when the run failed
         if not self.retain_records:
             return []
         return [self.records[w] for w in window_ids.tolist() if w in self.records]
@@ -669,6 +673,8 @@ async def run_edge(
         raise ValueError("stream-only execution requires a decision trace output")
     if cfg.selector == "b14":
         delta_gate(bundle, cfg)  # fail before a connection is open
+        if np.any(np.diff(window_ids) <= 0):  # ids restart per unit: a multi-unit stream
+            raise ValueError("b14 takes one unit per run: window_ids must strictly increase")
     for attempt in range(60):  # the cloud may still be loading its models when the edge starts
         try:
             reader, writer = await asyncio.open_connection(host, port)

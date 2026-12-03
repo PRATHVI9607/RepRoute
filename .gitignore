@@ -89,3 +89,6 @@ frontend/e2e/.results/
 
 # SHHS signals, windows and split manifest: NSRR data use agreement, never committed
 transfer/shhs/data/
+
+# mutmut work dir
+mutants/

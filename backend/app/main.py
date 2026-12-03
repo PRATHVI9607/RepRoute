@@ -72,13 +72,10 @@ def resolve_dataset_workspace(dataset: str | None, experiment: str) -> str | Non
     if dataset in {"pu", "pu-v1", "paderborn"}:
         return None
     candidates = [dataset]
-    for config_path in dataset_config_files():
-        try:
-            config = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
-        except (OSError, yaml.YAMLError):
-            continue
-        if str(config.get("id")) == dataset:
-            candidate = "speechcmd_lm" if config_path.stem == "speechcmd_w2v" else config_path.stem
+    stamps = tuple((path, path.stat().st_mtime_ns) for path in dataset_config_files())
+    for config_id, stem in dataset_config_stems(stamps):
+        if config_id == dataset:
+            candidate = "speechcmd_lm" if stem == "speechcmd_w2v" else stem
             if candidate not in candidates:
                 candidates.append(candidate)
     for candidate in candidates:
@@ -96,6 +93,19 @@ def read_summary(experiment: str, dataset: str | None = None) -> tuple[dict[str,
 
 def dataset_config_files() -> list[Path]:
     return sorted((repo.ROOT / "configs/dataset").glob("*.yaml"))
+
+
+@lru_cache(maxsize=4)
+def dataset_config_stems(stamps: tuple[tuple[Path, int], ...]) -> tuple[tuple[str, str], ...]:
+    """(id, file stem) per dataset config; keyed by mtimes so an edited config is re-read."""
+    out = []
+    for config_path, _ in stamps:
+        try:
+            config = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
+        except (OSError, yaml.YAMLError):
+            continue
+        out.append((str(config.get("id")), config_path.stem))
+    return tuple(out)
 
 
 def split_manifests(dataset_id: str) -> list[dict[str, Any]]:
@@ -915,7 +925,11 @@ def experiments(
         rows = [row for row in rows if query in str(row).casefold()]
     allowed_sort = {"created_utc", "experiment", "seed", "run_id", "git_sha"}
     sort_key = sort_by if sort_by in allowed_sort else "created_utc"
-    rows.sort(key=lambda row: str(row.get(sort_key) or ""), reverse=descending)
+    def sort_value(row: dict[str, Any]) -> tuple[int, float, str]:
+        value = row.get(sort_key)  # numbers sort as numbers (seed 2 before 10), the rest as text
+        return (0, float(value), "") if isinstance(value, (int, float)) else (1, 0.0, str(value or ""))
+
+    rows.sort(key=sort_value, reverse=descending)
     return {
         "status": "available" if rows or not unavailable else "unavailable",
         "total": len(rows),
@@ -1105,7 +1119,7 @@ def experiment_catalog(prefix: str = "e3") -> dict[str, Any]:
             metadata = repo.read_json(path.with_name("results.meta.json"))
             items.append({
                 "id": path.parent.name,
-                "dataset": path.parents[2].name if path.parent.parent.name == "experiments" and path.parent.parent.parent.name == "transfer" else None,
+                "dataset": path.parents[2].name if path.parents[1].name == "experiments" and path.parents[3].name == "transfer" else None,
                 "summary_available": repo.read_json(path) is not None,
                 "metadata": metadata,
                 "source": repo.display_path(path),

@@ -42,6 +42,10 @@ class LogMel(BaseRep):
     def __init__(
         self, rep_id: str, window_n: int, sample_rate_hz: float, n_mels: int, n_frames: int
     ) -> None:
+        if n_frames < 1 or window_n // n_frames < 1:
+            raise ValueError(
+                f"{rep_id}: need 1 <= n_frames <= window_n, got {n_frames}, {window_n}"
+            )
         super().__init__(rep_id, window_n, fixed_bytes=n_mels * n_frames + 2)
         self.sample_rate_hz, self.n_mels, self.n_frames = float(sample_rate_hz), n_mels, n_frames
         self._hop = window_n // n_frames

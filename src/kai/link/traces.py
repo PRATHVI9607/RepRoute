@@ -35,6 +35,8 @@ class Trace:
 
     def finish_time(self, t0_s: float, nbytes: float) -> float:
         """Time at which `nbytes` handed to the link at `t0_s` have been transmitted."""
+        if not (np.isfinite(nbytes) and nbytes >= 0):  # inf/NaN would loop forever
+            raise ValueError(f"nbytes must be finite and non-negative, got {nbytes}")
         bits, t = nbytes * 8.0, t0_s
         i = int(t / self.step_s)
         if (i + 1) * self.step_s <= t:  # float division can land one segment short

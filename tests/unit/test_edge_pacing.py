@@ -21,6 +21,9 @@ class _Writer:
     def write(self, buf: bytes) -> None:
         self.writes.append(buf)
 
+    async def drain(self) -> None:
+        pass
+
 
 def _paced_edge(shape_bps: float) -> Any:
     edge = object.__new__(Edge)

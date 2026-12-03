@@ -27,3 +27,13 @@ def test_linear_head_covers_every_class_it_was_trained_on(rng: np.random.Generat
     head = _linear(x, y, c=1.0, seed=0)
     assert set(head.predict(x).tolist()) <= set(range(7))
     assert head.weight.shape[0] == 7
+
+
+def test_two_class_fit_among_three_runs_and_predicts(rng: np.random.Generator) -> None:
+    n, window_n = 60, 256
+    y = (np.arange(n) % 2) * 2  # labels {0, 2} of k=3: sklearn's binary fit has one coef_ row
+    x = (rng.standard_normal((n, window_n)) * 3000 * (1 + y[:, None])).astype(np.int16)
+    spec = tr.train_specnet(x, y, np.arange(n) % 6, seed=0)
+    pred = tr.predict(spec, x.astype(np.float32) / 32768.0)
+    assert pred.shape == (n, 3)
+    assert set(pred.argmax(1).tolist()) <= {0, 2}  # class 1 was never seen: bias -1e9

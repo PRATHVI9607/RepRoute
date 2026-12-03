@@ -283,6 +283,8 @@ def build_windowset(
         xs.append(q)
         bids += [subject] * len(q)
         labels.append(y)
+    if not xs:
+        raise ValueError(f"no windows found under {raw_dir}")
     x = np.concatenate(xs)
     y = np.concatenate(labels)
     ws = WindowSet(

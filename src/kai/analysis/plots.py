@@ -160,6 +160,8 @@ def fig_certificate() -> Path:
     for ax, alpha in zip(axes[0], alphas, strict=True):
         for i, v in enumerate(variants):
             risks = t[(t.alpha == alpha) & (t.variant == v)].risk.to_numpy()
+            if len(risks) == 0:  # no fold for this variant: no bar rather than NaN
+                continue
             ax.plot(np.full(len(risks), i), risks, "o", ms=5, color=SERIES[0], alpha=0.7)
             ax.plot([i - 0.25, i + 0.25], [risks.mean()] * 2, color=INK, lw=2)
         ax.axhline(alpha, color=SERIES[7], lw=1.2, ls="--")
@@ -215,6 +217,8 @@ def fig_ablations() -> Path:
 def fig_sim2real() -> Path:
     """F8: median latency in the simulator against the real-socket run."""
     rows = pd.DataFrame(_summary("e7")["rows"])
+    if rows.empty:
+        raise ValueError("e7 summary has no rows to plot")
     fig, ax = plt.subplots(figsize=(4.2, 4.0))
     lim = [
         0.8 * rows[["p50_real_ms", "p50_sim_ms"]].min().min(),
@@ -244,6 +248,8 @@ def fig_overhead() -> Path:
     us = pd.Series(
         {k.split("/")[0]: v for k, v in s.items() if k.endswith("/us_per_decision")}
     ).sort_values()
+    if us.empty:
+        raise ValueError("e8 summary has no */us_per_decision entries to plot")
     fig, ax = plt.subplots(figsize=(6.5, 0.4 * len(us) + 1.2))
     ax.barh(us.index, us.to_numpy(), height=0.6, color=SERIES[0])
     for y, v in enumerate(us.to_numpy()):

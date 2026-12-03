@@ -103,6 +103,8 @@ def build_windowset(raw_dir: Path, window_n: int = 256) -> tuple[WindowSet, dict
         xs.append(quantise(seg[: k * window_n].reshape(k, window_n)))
         bids += [f"U{user}"] * k
         labels += [activity - 1] * k
+    if not xs:
+        raise ValueError(f"no windows found under {raw_dir}")
     x = np.concatenate(xs)
     y = np.asarray(labels, dtype=np.int64)
     ws = WindowSet(

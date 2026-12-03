@@ -70,7 +70,7 @@ def night_paths(nsrrid: int) -> tuple[str, str]:
 def _open(url: str, token: str, ctx: ssl.SSLContext) -> Any:
     try:
         return urllib.request.urlopen(url, context=ctx, timeout=120)
-    except Exception as e:  # the URL carries the token: re-raise without it
+    except Exception as e:  # noqa: BLE001 — the URL carries the token: re-raise without it
         raise RuntimeError(scrub(f"{type(e).__name__}: {e}", token)) from None
 
 

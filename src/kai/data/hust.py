@@ -50,7 +50,7 @@ def build_windowset(
         bearing, cond, label = RECORDINGS[path.name]
         try:
             signal = np.asarray(loadmat(path)["data"], dtype=np.float64).ravel()
-        except Exception:  # an unreadable recording is counted, never hidden
+        except Exception:  # noqa: BLE001 — an unreadable recording is counted, never hidden
             skipped.append(path.name)
             continue
         samples, c = quantise(signal, full_scale)
@@ -62,6 +62,8 @@ def build_windowset(
         bids += [bearing] * len(w)
         conds += [cond] * len(w)
         labels += [label] * len(w)
+    if not xs:
+        raise ValueError(f"no windows found under {raw_dir}")
     x = np.concatenate(xs)
     ws = WindowSet(
         x=x,

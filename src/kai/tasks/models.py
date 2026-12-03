@@ -313,6 +313,8 @@ class LatentEncoder(nn.Module):
 
     def __init__(self, window_n: int, dim: int) -> None:
         super().__init__()
+        if window_n % DOWNSAMPLE:
+            raise ValueError(f"window_n must be a multiple of {DOWNSAMPLE}, got {window_n}")
         self.conv = ConvEncoder()
         self.fc = nn.Linear(64 * (window_n // DOWNSAMPLE), dim)
 

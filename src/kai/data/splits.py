@@ -124,5 +124,15 @@ def save_manifest(manifest: SplitManifest, directory: Path) -> Path:
     return path
 
 
+def find_manifest(splits_dir: Path, pattern: str) -> Path:
+    """The one split manifest matching `pattern`; zero or several is a configuration error."""
+    paths = sorted(splits_dir.glob(pattern))
+    if len(paths) != 1:
+        raise ValueError(
+            f"expected exactly one {pattern} in {splits_dir}, found {[p.name for p in paths]}"
+        )
+    return paths[0]
+
+
 def load_manifest(path: Path) -> SplitManifest:
     return SplitManifest.model_validate_json(path.read_text())

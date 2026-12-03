@@ -96,6 +96,7 @@ def build_windowset(
     xs, bids, conds, labels = [], [], [], []
     clipped = total = 0
     skipped: list[str] = []
+    short: list[str] = []
     peak = 0.0
     for name in names:
         label = BEARINGS[name].label
@@ -107,7 +108,7 @@ def build_windowset(
                 path = interim_dir / name / f"{cond}_{name}_{i}.mat"
                 try:
                     signal = load_vibration(path)
-                except Exception:  # a few published recordings are corrupt; count, never hide
+                except Exception:  # noqa: BLE001 — a few published recordings are corrupt; count, never hide
                     skipped.append(path.name)
                     continue
                 samples, c = quantise(signal, full_scale)
@@ -115,13 +116,21 @@ def build_windowset(
                 total += len(samples)
                 peak = max(peak, float(np.abs(signal).max()))
                 w = segment(samples, window_n)
+                if len(w) == 0:  # readable, but shorter than one window
+                    short.append(path.name)
+                    continue
                 xs.append(w)
                 bids += [name] * len(w)
                 conds += [cond] * len(w)
                 labels += [label] * len(w)
     missing = sorted(set(names) - set(bids))
     if missing:
-        raise RuntimeError(f"no readable recording for bearings {missing}: {skipped[:5]}")
+        raise RuntimeError(
+            f"no readable recording for bearings {missing}: {skipped[:5]}; "
+            f"shorter than one window ({window_n}): {short[:5]}"
+        )
+    if not xs:
+        raise ValueError(f"no windows found under {raw_dir}")
     x = np.concatenate(xs)
     ws = WindowSet(
         x=x,

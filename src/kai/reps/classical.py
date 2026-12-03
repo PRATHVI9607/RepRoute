@@ -66,6 +66,8 @@ class Lossless(BaseRep):
 
     def decode_samples(self, payload: bytes) -> WindowArray:
         d = _unshuffle(self._d.decompress(payload, max_output_size=2 * self.window_n))
+        if len(d) != self.window_n:
+            raise ValueError(f"{self.rep_id}: decoded {len(d)} samples, expected {self.window_n}")
         return np.cumsum(d, dtype=np.int64).astype(np.int16) if self.delta else d.astype(np.int16)
 
     def decode_for_head(self, payload: bytes) -> FloatArray:

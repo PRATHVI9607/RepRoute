@@ -425,7 +425,7 @@ def delta_state(
             assert fold_dir is not None
             _atomic(fold_dir, cache.name, lambda q: np.savez(q, **arrays))
         return out
-    except Exception as err:  # exploratory block: never break the fold
+    except ValueError as err:  # an empty or one-class fold; anything else is a bug
         log.warning("b14_delta / kai_cdc not offered: %s", err)
         return {}
 
@@ -1200,7 +1200,9 @@ def metrics(
     `edge_util` is the edge time per window over the arrival gap `window_period_ms / n_sensors`
     (NaN unless `window_period_ms` is given)."""
     n = len(res.rep)
-    sent = res.rep >= 0
+    sent = res.rep >= 0  # a frame went on the link: silent windows decide but send nothing
+    if res.silent is not None:
+        sent &= ~res.silent
     certified = res.flag == FLAGS.index("certified")
     d_ms = cell.deadline_ms
 

@@ -11,6 +11,7 @@ jobs:
       - run: uv sync --extra lab --extra cpu --all-groups --frozen
       - run: uv run --no-sync python scripts/verify_env.py
       - run: uv run --no-sync nox -s lint types tests
+      - run: uv run --no-sync nox -s semgrep warnings
       - run: uv run --no-sync deptry src
       - run: uv run --no-sync pip-audit
   edge-image:

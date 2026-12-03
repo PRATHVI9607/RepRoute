@@ -65,13 +65,13 @@ def folds(
     """Train models and build the Disagreement Table for leave-bearings-out folds."""
     from kai.bench.config import load_config, work
     from kai.contracts.windows import WindowSet
-    from kai.data.splits import load_manifest
+    from kai.data.splits import find_manifest, load_manifest
     from kai.tasks.pipeline import FoldConfig, run_fold
 
     cfg = load_config(overrides)
     ws = WindowSet.load(work() / cfg.dataset.windows)
-    (manifest_path,) = sorted(
-        (work() / cfg.dataset.splits_dir).glob(f"{ws.dataset_id}_{level}_*.json")
+    manifest_path = find_manifest(
+        work() / cfg.dataset.splits_dir, f"{ws.dataset_id}_{level}_*.json"
     )
     manifest = load_manifest(manifest_path)
     fingerprint = _windows_fingerprint(ws)

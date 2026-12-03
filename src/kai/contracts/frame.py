@@ -48,6 +48,8 @@ def pack(frame: Frame) -> bytes:
         raise FrameError(f"rep_code {frame.rep_code} does not fit in one byte")
     if not 0 <= frame.window_id < 2**32:
         raise FrameError(f"window_id {frame.window_id} does not fit in 32 bits")
+    if not 0 <= frame.ts_ns < 2**64:
+        raise FrameError(f"ts_ns {frame.ts_ns} does not fit in 64 unsigned bits")
     head = _HEADER.pack(
         MAGIC,
         PROTO_VER,

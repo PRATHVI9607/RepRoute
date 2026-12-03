@@ -62,7 +62,7 @@ def build_windowset(
         try:
             table = np.asarray(loadmat(path)[path.stem], dtype=np.float64)
             signal, load_n = table[:, 0], table[0, 3]
-        except Exception:  # an unreadable recording is counted, never hidden
+        except Exception:  # noqa: BLE001 — an unreadable recording is counted, never hidden
             skipped.append(path.name)
             continue
         samples, c = quantise(signal, full_scale)
@@ -74,6 +74,8 @@ def build_windowset(
         bids += [bearing] * len(w)
         conds += [f"1750rpm_{load_n:.0f}N"] * len(w)  # nominal speed; load as logged in the file
         labels += [label] * len(w)
+    if not xs:
+        raise ValueError(f"no windows found under {raw_dir}")
     x = np.concatenate(xs)
     ws = WindowSet(
         x=x,

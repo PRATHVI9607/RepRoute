@@ -86,7 +86,7 @@ def _write_delta(table: Table, alphas: tuple[float, ...], path: Path) -> None:
             for a in alphas
         }
         DeltaModel(k, W, b, DELTA_HEARTBEAT_WINDOWS, tau).dump(path)
-    except Exception as err:  # exploratory block: never break the bundle
+    except ValueError as err:  # an empty or one-class fold; anything else is a bug
         logging.getLogger(__name__).warning("no delta.json in this bundle: %s", err)
 
 

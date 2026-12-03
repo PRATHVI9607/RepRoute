@@ -16,6 +16,8 @@ class BaseRep:
     table: np.ndarray | None = None  # ... and a quantisation scale or codebook
 
     def __init__(self, rep_id: str, window_n: int, fixed_bytes: int | None = None) -> None:
+        if window_n < 2:  # spectral/zero-crossing features divide by window_n - 1
+            raise ValueError(f"{rep_id}: window_n must be at least 2, got {window_n}")
         self.rep_id = rep_id
         self.window_n = window_n
         self._size = None if fixed_bytes is None else SizeModel(fixed_bytes, fixed_bytes)

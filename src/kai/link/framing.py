@@ -42,4 +42,8 @@ async def read_reply(reader: asyncio.StreamReader) -> Reply:
     (n,) = _LEN.unpack(await reader.readexactly(4))
     if n > MAX_REPLY_BYTES:
         raise fr.FrameError(f"reply length {n} exceeds the {MAX_REPLY_BYTES}-byte limit")
-    return Reply(**msgpack.unpackb(await reader.readexactly(n)))
+    body = await reader.readexactly(n)
+    try:
+        return Reply(**msgpack.unpackb(body))
+    except (ValueError, TypeError) as err:  # bad msgpack, a non-map, or unknown keys
+        raise fr.FrameError(f"malformed reply: {err}") from err

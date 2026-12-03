@@ -168,9 +168,19 @@ def _fit_front_linear(
         model.scale.copy_(torch.from_numpy(scale).float())
         model.linear.weight.zero_()
         model.linear.bias.fill_(-1e9)  # classes absent from training can never be predicted
-        for row, cls in enumerate(best.classes_):
-            model.linear.weight[cls] = torch.from_numpy(best.coef_[row]).float()
-            model.linear.bias[cls] = float(best.intercept_[row])
+        # a binary fit has one row, scoring the second class against the first
+        if len(best.classes_) == 2:
+            lo, hi = best.classes_
+            model.linear.weight[lo] = 0.0
+            model.linear.bias[lo] = 0.0
+            model.linear.weight[hi] = torch.from_numpy(best.coef_[0]).float()
+            model.linear.bias[hi] = float(best.intercept_[0])
+        else:
+            for row, cls in enumerate(best.classes_):
+                # multiclass only: the binary case is handled above
+                # nosemgrep: kai-coef-row-index
+                model.linear.weight[cls] = torch.from_numpy(best.coef_[row]).float()
+                model.linear.bias[cls] = float(best.intercept_[row])
     return model.eval()
 
 

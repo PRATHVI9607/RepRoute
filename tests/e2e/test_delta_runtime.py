@@ -184,3 +184,11 @@ def test_kai_edge_has_no_forbidden_imports() -> None:
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
     # kai.edge.bundle imports the predictor (numpy); the edge modules must not pull the heavy stack
     assert out.stdout.strip() == "[]", out.stdout
+
+
+def test_b14_rejects_a_multi_unit_stream(bundle_dir, two_classes) -> None:
+    """Window ids restart per unit; the gate and the held decision would leak across units."""
+    a, b, _ = two_classes
+    x, _ = stream(a, b, [(0, 3), (1, 3)])
+    with pytest.raises(ValueError, match="one unit"):
+        run_loop(load_bundle(bundle_dir), cfg_of("exact"), x, np.array([0, 1, 2, 0, 1, 2]))

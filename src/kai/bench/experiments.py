@@ -32,7 +32,7 @@ from kai.certify.runtime import Certifier
 from kai.cloud.heads import HeadZoo
 from kai.contracts.schemas import RepProfile, config_hash
 from kai.contracts.windows import WindowSet
-from kai.data.splits import load_manifest
+from kai.data.splits import find_manifest, load_manifest
 from kai.edge.bundle import Bundle, sha256_file
 from kai.link.des import Result
 from kai.profile.profiler import (
@@ -72,7 +72,7 @@ def profile_path() -> Path:
 
 
 def split_id(cfg: DictConfig, level: str = "L1") -> str:
-    (path,) = sorted((work() / cfg.dataset.splits_dir).glob(f"{cfg.dataset.id}_{level}_*.json"))
+    path = find_manifest(work() / cfg.dataset.splits_dir, f"{cfg.dataset.id}_{level}_*.json")
     return load_manifest(path).split_id
 
 
@@ -803,6 +803,13 @@ def totals(frame: pd.DataFrame, metric: str = "cost") -> pd.DataFrame:
     return frame.pivot_table(index="fold", columns="policy", values=metric, aggfunc="sum")
 
 
+def require_positive_oracle(frame: pd.DataFrame) -> None:
+    """The pre-registered H1 extra cost 1/(1 - per_fold) - 1 is infinite when a fold's oracle
+    total cost is 0 (per_fold == 1)."""
+    if (totals(frame, "cost")["oracle"] <= 0).any():
+        raise ValueError("a fold has oracle total cost <= 0; H1 extra cost is undefined")
+
+
 def fold_reduction(ours: pd.Series, theirs: pd.Series) -> pd.Series:
     """1 - ours/theirs per fold. A fold where the reference total is 0 is never dropped: if ours
     is 0 too nothing changed (0); if ours > 0 we are infinitely worse (-inf). A fold missing from
@@ -927,6 +934,7 @@ def e3_main(cfg: DictConfig) -> dict:
     # share of all cells; cells where the oracle sent nothing count, but for no representation
     dom = dominant_rep(frame, "oracle").value_counts(normalize=True).drop("none", errors="ignore")
     h1_cost = red(frame, "oracle", "b4_best_single", seed, 3)
+    require_positive_oracle(frame)
     h3_cost = red(frame, "kai_s1_v0", "b4_best_single", seed, 3)
     bursty = frame[frame.link != "static"]
     h3_slo = red(bursty, "kai_s1_v0", "b5_context_blind", seed, 3, "slo_violation")

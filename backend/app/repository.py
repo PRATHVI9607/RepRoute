@@ -117,6 +117,9 @@ def csv_records(path: Path) -> tuple[list[dict[str, Any]] | None, str | None]:
                     if value is None or value == "":
                         parsed[key] = None
                         continue
+                    if len(value) > 1 and value[0] == "0" and value[1].isdigit():
+                        parsed[key] = value  # an id like "0001" keeps its zeros
+                        continue
                     try:
                         number = float(value)
                         parsed[key] = number if math.isfinite(number) else None

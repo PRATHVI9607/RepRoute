@@ -65,10 +65,8 @@ class OnnxVQ(_OnnxRep):
     def __init__(self, rep_id: str, window_n: int, onnx_bytes: bytes, codebook: np.ndarray) -> None:
         if len(codebook) > 256:
             raise ValueError("codebook must fit one byte per index")
-        n_pos = (
-            _session(onnx_bytes).run(None, {"x": np.zeros((1, 1, window_n), np.float32)})[0].size
-        )
-        super().__init__(rep_id, window_n, onnx_bytes, codebook, nbytes=n_pos)
+        super().__init__(rep_id, window_n, onnx_bytes, codebook, nbytes=0)
+        self.set_size(np.array([self.run(np.zeros(window_n, np.int16))[0].size]))  # one ORT session
 
     def codec_params(self) -> dict[str, Any]:
         return {"window_n": self.window_n, "codebook": list(self.table.shape), "dtype": "uint8"}

@@ -419,3 +419,27 @@ def test_confirmatory_verdicts_as_written(work) -> None:
     assert verdicts == {"S-H3′": "not supported", "S-H2a": "supported", "S-H5": "supported", "S-H6": "supported"}
     assert client.get("/api/confirmatory/..%2Fx").status_code in (404, 422)
     assert client.get("/api/confirmatory/nope").status_code == 404
+
+
+def test_experiments_sort_seed_numerically(monkeypatch) -> None:
+    rows = [{"run_id": str(s), "seed": s, "params": {}} for s in (10, 2, 1)]
+    monkeypatch.setattr(main, "registry_rows", lambda: (rows, []))
+    body = client.get("/api/experiments?sort_by=seed&descending=false").json()
+    assert [row["seed"] for row in body["items"]] == [1, 2, 10]
+
+
+def test_experiment_catalog_names_the_transfer_dataset(monkeypatch, tmp_path) -> None:
+    exp = tmp_path / "transfer" / "har" / "experiments" / "e3_x"
+    exp.mkdir(parents=True)
+    (exp / "summary.json").write_text("{}")
+    monkeypatch.setattr(repository, "DATA_ROOT", tmp_path)
+    items = client.get("/api/experiments/catalog?prefix=e3").json()["items"]
+    assert [item["dataset"] for item in items] == ["har"]
+
+
+def test_csv_records_keep_leading_zero_ids(tmp_path) -> None:
+    path = tmp_path / "a.csv"
+    path.write_text("id,x,z\n0001,0.5,0\n")
+    rows, error = repository.csv_records(path)
+    assert error is None
+    assert rows == [{"id": "0001", "x": 0.5, "z": 0.0}]
