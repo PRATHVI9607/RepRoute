@@ -316,7 +316,96 @@ representation agreement 100\,\%, over loopback on the same laptop. In the priva
 probe\expl{}, an attacker on \rep{r6} re-identifies a seen patient with accuracy 0.031 (chance
 0.010 on average), against 0.751 on the raw window's band-energy shape.
 
+\subsection{SHHS: the confirmatory test}
+\label{sec:res-shhs}
+
+% src: docs/research/results-shhs.md, header, "Confirmatory family — SHHS (confirmatory)" and its notes
+SHHS was pre-registered on 2026-11-10 and amended before any signal file was downloaded
+(ADR~0032): 1000 participants drawn by a fixed seed, at most 300 epochs per night, five folds over
+participants, and a Holm family of four hypotheses. 997 of the 1000 drawn participants had a usable
+EEG recording; the three others were dropped before fold assignment. The reference model reaches
+macro-F1 0.656 on unseen participants (majority baseline 0.123). Table~\ref{tab:shhs} gives the
+verdicts of record.
+
+\begin{table}[t]
+\centering
+\caption{SHHS confirmatory family (one-sided $t$ over 5 folds, $p$ = max over components, Holm
+within SHHS). Agreement with $\fraw$ on certified decisions, not label accuracy; expected bounds
+under exchangeable participants.}
+\label{tab:shhs}
+\small
+\begin{tabular}{llccl}
+\toprule
+Hypothesis & Threshold & $p$ & Holm $p$ & Verdict \\
+\midrule
+S-H3$'$ Kai vs B4 / b14, slow edge & not met & 1 & 1 & not supported \\
+S-H2a V0 risk $< \alpha + 0.01$ & met & 0.0068 & 0.0136 & supported \\
+S-H5 heterogeneity $\geq 0.10$ & met & $1.07\cdot10^{-5}$ & $4.27\cdot10^{-5}$ & supported \\
+S-H6 escalation at $\alpha = 0.02$ & met & $6.08\cdot10^{-5}$ & $1.83\cdot10^{-4}$ & supported \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Three of four hypotheses are supported; the one that carries the original claim that per-window
+selection beats the best single representation and edge inference (S-H3$'$) fails. S-H2a is a
+non-inferiority statement with margin 0.01: it does not show expected risk $\leq \alpha$. S-H6's
+$\alpha$ was chosen after seeing other datasets (amendment item 4), its margin is 50\,\% of
+$\alpha$, and its cost arm uses laptop edge timings. The full menu beats the best single family by
+31.3\,\% (CI [30.1, 33.9]\,\%).
+
+\subsection{Sending only what changed\expl}
+\label{sec:res-delta}
+
+% src: docs/research/results-shhs.md, "Exploratory: send-on-change and certified delta coding (ADR 0033)"
+On SHHS the cheapest policy is b14, which runs $\fraw$ on the edge and sends one decision byte per
+window; on links without outages it pays only the framing of one frame per window, the floor for
+any policy that sends every window. Sleep stages persist, so a receiver that keeps the last
+decision needs a frame only when the decision changes. Send-on-change with a heartbeat (b14$\Delta$)
+is prior art and agrees with $\fraw$ on every delivered window. Certified delta coding (CDC,
+ADR~0033) also suppresses changes that a causal persistence score predicts to be one-window
+flickers; its threshold is set by conformal risk control on per-participant losses of the whole
+replayed stream, monotonised over a fixed grid, which bounds the expected share of a new
+participant's windows whose held decision differs from $\fraw$'s by $\alpha$, under exchangeable
+participants, on the calibration sampling protocol (on SHHS at most 300 sorted epochs per night)
+and with every frame delivered; not per participant or per fold. Both were designed after the confirmatory results
+and are exploratory.
+
+Over the E3 grid, simulated on the same contiguous test blocks for all three policies, b14$\Delta$
+cuts the per-fold total cost of b14 by 54.1\,\% (BCa over folds [49.4, 58.0]\,\%) and CDC by 60.2\,\%
+([54.6, 63.0]\,\%); bytes fall by 67.0\,\% and 72.5\,\%. Most of the cost on the measured 4G traces is
+the lateness term (95--97\,\% of cost for all three). At $\alpha = 0.05$ CDC sends 17.2\,\% fewer
+frames than b14$\Delta$ (2.8\,\% at $\alpha = 0.02$, 30.6\,\% at $\alpha = 0.1$). Over all 997 test
+participants, the mean per-participant disagreement with $\fraw$ is 0.0056, 0.0392 and 0.0841 at
+$\alpha$ = 0.02, 0.05 and 0.1 (descriptive; single participants reach 0.143 at $\alpha = 0.05$).
+The saving hardly depends on the heartbeat (b14$\Delta$: 51.0, 54.1, 54.9\,\% for 10, 20, 40 windows).
+% src: results-sleepedf.md, results-hust.md, results-uored.md, results-har.md, same section
+On the other datasets with temporal units b14$\Delta$ cuts cost by 54.0\,\% (Sleep-EDF), 56.5\,\% (HUST),
+69.6\,\% (UORED) and 22.0\,\% (HAR); CDC adds nothing where the calibration set has too few units to
+certify a threshold (HUST, UORED, HAR at every $\alpha$; Sleep-EDF below $\alpha = 0.1$).
+\todo{Lam Quoc 2026 full text unread (novelty-log 2026-12-02)}
+
+\subsection{Using neighbouring windows\expl}
+\label{sec:res-context}
+
+% src: transfer/sleepedf/experiments/context_head.json (f_raw_test_macro_f1, causal.test_macro_f1, two_sided.test_macro_f1, per fold; mean over 5 folds computed by hand)
+% src: transfer/sleepedf/experiments/seq_net.json (folds[].causal.test_macro_f1, folds[].two_sided.test_macro_f1)
+This subsection concerns label macro-F1 on Sleep-EDF, not agreement with $\fraw$. It was added
+after seeing the results, uses $n = 5$ folds, has no hypothesis test, and no certificate covers it. A logistic head takes $\fraw$'s class probabilities for the
+current window and for $K$ neighbouring windows; $K$ is chosen by an inner GroupKFold on training
+units only. The causal variant uses past windows only and can be deployed live; the two-sided
+variant uses future windows as well and is offline. Over the five folds, $\fraw$ alone reaches a
+mean macro-F1 of 0.671 (per fold 0.654--0.695), the causal head 0.718 (0.697--0.732) and the
+two-sided head 0.730 (0.712--0.745); the head improves on $\fraw$ in every fold, by 0.037--0.057
+(causal) and 0.044--0.070 (two-sided).
+An end-to-end CNN+GRU sequence model (\texttt{scripts/seq\_net.py}) reaches 0.727 (0.702--0.774)
+causal and 0.723 (0.700--0.751) two-sided. Against the logistic head its per-fold difference is
+$+0.009$ ($-0.020$ to $+0.042$) causal and $-0.007$ ($-0.029$ to $+0.021$) two-sided, so it shows no
+consistent gain over the head ($n = 5$ folds, untested). This is a gain over a per-window model, not a certified result.
+
 \subsection{Summary of verdicts}
+
+Table~\ref{tab:verdicts} gives the verdicts of record for the generic family H1--H7 on each
+dataset; SHHS has its own pre-registered family of four (Table~\ref{tab:shhs}).
 
 % src: docs/research/updates.md §6 "Hypothesis verdicts"; H6 per docs/research/updates.md §7; Icentia: results-icentia.md
 \begin{table}[t]

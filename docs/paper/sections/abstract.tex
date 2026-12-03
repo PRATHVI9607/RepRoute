@@ -1,20 +1,27 @@
-% Numbers: docs/research/results*.md (E2, E3, E5, E7, E7d) and docs/research/updates.md §6–7.
+% Numbers: docs/research/results*.md (E2, E3, E5, E7, E7d, SHHS and the exploratory delta-coding section), updates.md §6--7.
 An edge node that offloads sensor windows to a cloud model must decide what to send: raw samples,
-a compressed waveform, engineered features or a learned latent. We certify that choice. Conformal
-risk control on the event that the cloud's decision would differ from its decision on the raw
-window yields a per-window \emph{safe set} of representations. When calibration and test windows
-are exchangeable, the expected rate, per offered window, of decisions that are both certified and
-in disagreement with the raw-data decision is at most $\alpha$ for \emph{any} selector that chooses
-inside the set, so the cost optimiser can be replaced without a new proof. We evaluate on
-bearing vibration, human activity, speech and sleep EEG under leave-units-out splits, against
-seven pre-registered hypotheses. The window-level certificate's mean risk lands near $\alpha$; its
-pre-registered test is met only on one dataset and is not significant there. A union-bound cascade
-of a fixed and a per-window set, added after the first results and therefore exploratory, keeps
-mean risk below $\alpha$ on every dataset rerun with the final code. Per-window adaptive selection
-fails its pre-registered value test on every dataset. On three of four, an uncertified fixed
-choice is cheaper, because when the certificate refuses the cheap latent the next certified payload
-is too large for a slow link; on the fourth, adaptive choice is cheaper but misses the SLO-reduction
-target. A mixed menu clears the pre-registered 10\,\% margin over the best single representation
-family on two datasets. The simulator
-matches a real-socket runtime within 10\,\% at the median on three of four rerun datasets and in a
-Docker testbed. We report the negative results as such and release the pipeline.
+a compressed waveform, engineered features, a learned latent or only the edge's own decision. We
+certify that choice. Conformal risk control on the event that the cloud's decision would differ
+from its decision on the raw window yields a safe set of representations; when calibration and
+test windows are exchangeable, the expected rate of decisions that are both certified and in
+disagreement with the raw-data decision is at most $\alpha$ for \emph{any} selector that chooses
+inside the set. Our lead result is certified escalation, tested on SHHS in a family of four
+hypotheses pre-registered and amended before any signal was downloaded. Escalation at
+$\alpha = 0.02$ (chosen after seeing other datasets, before the SHHS download) is at least 20\,\%
+cheaper than the uncertified screening baseline B4 (S-H6, supported); it inherits the
+expected-risk bound under exchangeable participants, while the test itself shows only mean risk
+below $\alpha + 0.01$. The window-level certificate is supported only as non-inferiority with margin
+0.01 (S-H2a), and menu heterogeneity is supported (S-H5). The hypothesis that per-window
+selection beats B4 and edge inference (b14) on a 10$\times$ slower edge (S-H3$'$) is not
+supported. On the four earlier datasets (bearing vibration, human activity, speech, sleep EEG)
+per-window adaptive selection fails its pre-registered value test as well, and the window-level
+certificate lands near $\alpha$ and meets its registered threshold only on Sleep-EDF, not
+significantly. A union-bound cascade, added after the first results, is exploratory. A second,
+exploratory contribution was designed after the confirmatory results (ADR~0033): send-on-change,
+which is prior art, and certified delta coding (CDC), which adds a conformal bound on the expected
+share of a new participant's windows whose held decision differs from the raw-data decision
+(agreement, not label accuracy; on the calibration sampling protocol, every frame delivered; not
+per participant or per fold). Both cut cost against sending every decision; CDC improves on
+send-on-change on SHHS at every $\alpha$ and on Sleep-EDF only at $\alpha = 0.1$, and falls back
+elsewhere, where calibration has too few participants. We report the
+negative results as such and release the pipeline.

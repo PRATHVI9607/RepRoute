@@ -32,18 +32,28 @@ from splits that share bearings between training and test~\cite{realistic2026bea
 leave-bearings-out splits our best reference model reaches a macro-F1 of 0.604. We pre-registered
 seven hypotheses before the first evaluation and report every verdict as registered.
 
-\paragraph{Findings.} The certificate is the result that holds. A cascade of a fixed set and a
+\paragraph{Findings.} The lead result is certified escalation. On SHHS, pre-registered and
+amended before any signal file was downloaded (ADR~0032), escalation at $\alpha = 0.02$ (chosen after
+seeing other datasets) is at least 20\,\% cheaper than the uncertified screening baseline B4
+(S-H6, supported); it inherits the expected-risk bound, while the test itself shows only mean risk
+below $\alpha + 0.01$, and its cost arm uses laptop edge timings on cells feasible for both policies. The
+window-level certificate is supported only as non-inferiority with margin 0.01 (S-H2a), and menu
+heterogeneity is supported (S-H5). The hypothesis that per-window selection beats B4 and edge
+inference (b14) on a 10$\times$ slower edge (S-H3$'$) is not supported. On the four earlier
+datasets per-window adaptivity also fails its pre-registered value test; on three of four an
+uncertified fixed choice is cheaper, because when the certificate refuses the cheap latent the next
+certified payload is kilobytes, which a slow link cannot deliver before the deadline. The
+window-level certificate lands near $\alpha$, as a tight expected-risk bound predicts, and meets
+its pre-registered threshold only on Sleep-EDF, not significantly. A cascade of a fixed set and a
 per-window set, each at $\alpha/2$, keeps mean disagreement below $\alpha$ on every dataset we
-reran with the final code; it was added after the first results and is exploratory. The
-window-level certificate lands near $\alpha$, as a tight expected-risk bound predicts; it meets
-its pre-registered threshold only on Sleep-EDF, not significantly, and the registered one-sided test
-cannot reject for a bound that is tight at $\alpha$. Per-window adaptivity does not pay: it fails
-its pre-registered value test on every dataset. On three of four an uncertified fixed choice is
-cheaper, because when the certificate refuses the cheap latent the next certified payload is
-kilobytes, which a slow link cannot deliver before the deadline; on HAR adaptive choice is cheaper
-but misses the SLO-reduction target. A
-mixed menu pays only where the menu holds a small representation close to the raw decision. These
-are the regimes a practitioner needs to know.
+reran with the final code; it was added after the first results and is exploratory.
+
+A second, exploratory result was designed after the confirmatory results (ADR~0033): where
+decisions persist, a node can send only changes. Send-on-change is prior art; certified delta
+coding (CDC) adds a conformal bound on the expected share of a new participant's windows whose held
+decision differs from the raw decision (agreement, not label accuracy; on the calibration sampling
+protocol, every frame delivered). Both cut cost against sending every decision; CDC improves on
+send-on-change on SHHS at every $\alpha$ and on Sleep-EDF only at $\alpha = 0.1$.
 
 \paragraph{Contributions.}
 \begin{itemize}
@@ -51,12 +61,15 @@ are the regimes a practitioner needs to know.
   representation menu, the any-selector statement (Proposition~\ref{prop:anyselector}), and a
   union-bound cascade that spends edge compute on per-window scoring only when the cost model says
   it could pay (Section~\ref{sec:method}).
+  \item \textbf{C2 (exploratory).} Certified delta coding, a send-on-change policy with a
+  conformal bound on expected disagreement with the raw decision, and its comparison with
+  send-on-change (Section~\ref{sec:res-delta}). We do not claim priority for it.
   \item \textbf{C4.} A leakage-safe benchmark: leave-units-out splits, a recorded reference-model
   search, a discrete-event simulator validated against real sockets and a Docker testbed, and
   pre-registered hypotheses with their verdicts (Sections~\ref{sec:system}--\ref{sec:protocol}).
   \item \textbf{C5.} An empirical map of when adaptive representation choice pays, on four
-  datasets rerun with the final code and three from earlier code, with negative results reported
-  as such (Section~\ref{sec:results}).
+  datasets rerun with the final code, three from earlier code and the pre-registered SHHS test,
+  with negative results reported as such (Section~\ref{sec:results}).
 \end{itemize}
 
 We do not claim that task-aware compression, adaptive offloading, conformal prediction at the

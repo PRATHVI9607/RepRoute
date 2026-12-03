@@ -1,19 +1,28 @@
 \section{Conclusion}
 \label{sec:conclusion}
 
-A sufficiency certificate is cheap to add to an offloading system and decouples the guarantee from
-the optimiser: any selector inside the safe set inherits the bound. On every dataset rerun with the
-final code, the union-bound cascade and the static set (both exploratory) keep mean disagreement
-with the raw decision below $\alpha$, while the window-level certificate lands near $\alpha$ and
-meets its pre-registered threshold only on Sleep-EDF, not significantly; the registered one-sided
-test cannot reject for a bound that is tight at $\alpha$.
+A sufficiency certificate decouples the guarantee from the optimiser: any selector inside the safe
+set inherits the bound. The pre-registered SHHS test supports certified escalation at
+$\alpha = 0.02$, at least 20\,\% cheaper than B4 (S-H6; the test shows mean risk below $\alpha + 0.01$,
+the bound itself is the expected-risk guarantee), and menu heterogeneity (S-H5). It supports the window-level certificate only as non-inferiority with margin 0.01 (S-H2a),
+not as a bound at $\alpha$, and it does not support the claim that per-window selection beats
+B4 and edge inference (b14) on a 10$\times$ slower edge (S-H3$'$). That hypothesis failed,
+and so did per-window adaptive choice on each of the four earlier datasets.
 
-Whether \emph{per-window} certification pays depends on the menu. With one compact representation
-that follows the reference model, a certified static set is the right deployment: adaptive choice
-failed its pre-registered value test on every dataset, and on three of four a refused cheap payload
-left only payloads too large for a slow link. Where the menu holds a small representation close to
-the raw decision, as on Sleep-EDF, the mixed menu clears its margin over every single family. Building such a menu for units the model has
-never seen is the open problem.
+On every dataset rerun with the final code, the union-bound cascade and the static set (both
+exploratory) keep mean disagreement with the raw decision below $\alpha$ (mean over folds,
+descriptive), while the window-level certificate lands near
+$\alpha$ and meets its pre-registered threshold only on Sleep-EDF, not significantly.
+
+Where the stream is temporally persistent, sending only what changed removes most of the cost
+(exploratory, ADR~0033). Send-on-change is prior art. Certified delta coding adds a bound on the
+expected share of a new participant's windows whose held decision differs from the raw decision,
+under exchangeable participants, on the calibration sampling protocol and with every frame
+delivered, and improves on send-on-change on SHHS and, at $\alpha = 0.1$ only, on Sleep-EDF. These results were not
+pre-registered and no replication was attempted. Using neighbouring windows raises Sleep-EDF label
+macro-F1 over the per-window reference model, which is an uncertified exploratory observation.
+Building a menu for unseen units whose small members follow the raw decision remains the open
+problem.
 
 \paragraph{Release.} \todo{repository URL, archival DOI, bundles and the tiny-fixture
 reproduction (\texttt{make mini-paper}).}
