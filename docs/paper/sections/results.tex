@@ -248,10 +248,11 @@ representations whose latencies differ by less than the measurement noise; on Pa
 measured changes matched a predicted boundary, the worst with a relative error of 8716\,\%. A later
 re-measurement, triggered by an exploratory fix, met the threshold on Speech Commands; a verdict
 that changes between measurements of the same thing is not counted as met, and the verdict of
-record stays the pre-registered run. Under a stricter rule\expl{} that counts a measured change
+record stays the pre-registered run.\ifarxiv{} Under a stricter rule\expl{} that counts a measured change
 only when the latency gap exceeds twice the combined MAD at both grid points, no change survives on
-any dataset. That rule is biased towards ``tied'', so this does not show that H6 cannot be tested;
-a rule based on the standard error of the median, or a finer bandwidth grid, was not tried.
+any dataset. That rule is biased towards ``tied'', so this does not show that H6 cannot be tested.
+A less biased rule based on the standard error of the median\expl{} (ADR~0024, fixed before it was
+computed) was added later; a finer bandwidth grid was not tried.\fi
 
 \subsection{Shift and drift}
 \label{sec:res-drift}
@@ -301,20 +302,20 @@ five folds.
 \emph{Cost.} The oracle picks \rep{r6} in every cell, so H1 fails (one representation; best-single
 costs 120\,\% more than the oracle). H3 fails: Kai (S1, V0) costs 145\,\% more than best-single
 (95\,\% CI of the reduction $[-180\,\%, -130\,\%]$), and on bursty traces it has 77\,\% more SLO
-violations than the context-blind baseline. In the exploratory static-link breakdown (nodes with
+violations than the context-blind baseline. \ifarxiv In the exploratory static-link breakdown (nodes with
 fewer than 32 sensors), Kai is cheaper than best-single from 1\,Mb/s up and loses below it, where it defers 24--44\,\% of windows
-because nothing in their safe set fits the link. Best-single defers none and is uncertified. H5 is
+because nothing in their safe set fits the link. Best-single defers none and is uncertified.\fi{} H5 is
 supported: the full menu costs 18.9\,\% less than the best single family (CI $[17.1\,\%, 21.2\,\%]$,
 Holm $p = 0.006$; exploratory Nadeau--Bengio Holm $p = 0.028$). H4 fails (0\,\% of high-load
 cells change choice).
 
 \emph{Timing.} H6 fails: 1 of 15 measured argmin changes matches one of the 2 predicted boundaries,
-with relative error 811\,\%. Under the MAD rule\expl{} (ADR~0022) 0 of 1 change matches, and
+with relative error 811\,\%.\ifarxiv{} Under the MAD rule\expl{} (ADR~0022) 0 of 1 change matches, and
 under the median-SE rule\expl{} (ADR~0024) 0 of 3. Inside the waveform family\expl, 2 of 4
-predicted boundaries match, worst error 62\,\%. H7 meets its threshold: worst p50 gap 2.5\,\%,
-representation agreement 100\,\%, over loopback on the same laptop. In the privacy
+predicted boundaries match, worst error 62\,\%.\fi{} H7 meets its threshold: worst p50 gap 2.5\,\%,
+representation agreement 100\,\%, over loopback on the same laptop.\ifarxiv{} In the privacy
 probe\expl{}, an attacker on \rep{r6} re-identifies a seen patient with accuracy 0.031 (chance
-0.010 on average), against 0.751 on the raw window's band-energy shape.
+0.010 on average), against 0.751 on the raw window's band-energy shape.\fi
 
 \subsection{SHHS: the confirmatory test}
 \label{sec:res-shhs}
