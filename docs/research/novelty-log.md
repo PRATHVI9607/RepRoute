@@ -205,3 +205,14 @@ author for the paper, or try a university SSRN proxy.
 **Not checked.** Id 52 full text. Aldirawi Sections 5-7 and supplement, ToolChain-CRC after page 10.
 Google Scholar, IEEE Xplore and ACM DL not searched. Other items in the 2026-12-02 CDC check were not
 re-read.
+
+## 2026-12-05 retry: Lam Quoc 2026 (id 52)
+
+NOT read again. SSRN abstract page, Delivery.cfm, ssrn.com/abstract and the DOI all returned 403;
+Semantic Scholar 429/404; Wayback 404; arXiv API 0 hits; Crossref has the title only. Abstract (via a
+search summary, not verbatim): "Online Conformal Risk Control for Streaming Detection under Frame
+Skipping and Drift", D. Lam Quoc, 37 pp., posted 2026-10-07; per-event miss loss coupling the gate
+schedule, sliding-window online CRC, ACI-style budget; expected risk only, reported to exceed α in
+31–44 % of deployments. Loss is missed detections, not held-label disagreement with a reference
+classifier. Status unchanged: nearest competitor, cite at abstract level, claim no priority for CDC.
+Remaining routes: e-mail the author or an institutional SSRN proxy (user's decision).
