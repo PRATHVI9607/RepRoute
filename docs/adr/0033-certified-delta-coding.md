@@ -1,6 +1,6 @@
 # ADR 0033 — Send-on-change (b14Δ) and certified delta coding (CDC) (exploratory)
 
-Date: 2026-12-02. Status: proposed. **Exploratory**: decided after the SHHS confirmatory results
+Date: 2026-12-02. Status: accepted (2026-12-05, after theory review). **Exploratory**: decided after the SHHS confirmatory results
 were seen, in particular that b14 (f_raw on the edge, one decision byte per window) is the cheapest
 policy and already pays the one-frame-per-window minimum on every non-outage link. No
 pre-registered policy, threshold or verdict changes. Research notes:
@@ -73,9 +73,13 @@ reported.
 
 - Cost falls roughly in proportion to the share of windows that send; datasets with one window per
   unit (PTB-XL) or independent clips (Speech) gain nothing or gain only from stream order.
-- `kai_cdc` trades agreement for frames; its smoothing can lower label macro-F1. Report both.
-- The monotonisation step is the one new piece of theory; it needs a theory-reviewer pass before
-  any number is quoted.
+- `kai_cdc` trades agreement for frames; its smoothing can lower label macro-F1. Label macro-F1
+  under CDC is not reported.
+- The monotonisation step is the one new piece of theory. Theory review (2026-12-05): valid. Each
+  monotonised per-unit loss is a fixed non-decreasing map of that unit's own stream in [0, 1], 0 at
+  τ = −1, so the CRC oracle argument gives E[L̃(τ̂)] ≤ α and L ≤ L̃ pointwise. It is conservative,
+  never anti-conservative; the cost is the reported monotonisation gap. A raw loss that falls
+  along the grid exists (test `test_monotonisation_matters`).
 - Kill criteria, stated before the full runs: `b14_delta` below 20 % cost reduction against b14 on
   the SHHS grid, or `kai_cdc` below 10 % fewer frames than `b14_delta` at α = 0.05.
 

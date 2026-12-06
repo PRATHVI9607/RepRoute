@@ -365,10 +365,12 @@ decision needs a frame only when the decision changes. Send-on-change with a hea
 is prior art and agrees with $\fraw$ on every delivered window. Certified delta coding (CDC,
 ADR~0033) also suppresses changes that a causal persistence score predicts to be one-window
 flickers; its threshold is set by conformal risk control on per-participant losses of the whole
-replayed stream, monotonised over a fixed grid, which bounds the expected share of a new
+replayed stream, monotonised over a fixed grid (valid but conservative: the raw loss need not
+be monotone in the threshold), which bounds the expected share of a new
 participant's windows whose held decision differs from $\fraw$'s by $\alpha$, under exchangeable
 participants, on the calibration sampling protocol (on SHHS at most 300 sorted epochs per night)
-and with every frame delivered; not per participant or per fold. Both were designed after the confirmatory results
+and with every frame delivered. It bounds agreement with $\fraw$, not label accuracy, in
+expectation over calibration draws and new participants; not per participant or per fold. Both were designed after the confirmatory results
 and are exploratory.
 
 Over the E3 grid, simulated on the same contiguous test blocks for all three policies, b14$\Delta$
@@ -381,8 +383,8 @@ $\alpha$ = 0.02, 0.05 and 0.1 (descriptive; single participants reach 0.143 at $
 The saving hardly depends on the heartbeat (b14$\Delta$: 51.0, 54.1, 54.9\,\% for 10, 20, 40 windows).
 % src: results-sleepedf.md, results-hust.md, results-uored.md, results-har.md, same section
 On the other datasets with temporal units b14$\Delta$ cuts cost by 54.0\,\% (Sleep-EDF), 56.5\,\% (HUST),
-69.6\,\% (UORED) and 22.0\,\% (HAR); CDC adds nothing where the calibration set has too few units to
-certify a threshold (HUST, UORED, HAR at every $\alpha$; Sleep-EDF below $\alpha = 0.1$).
+69.6\,\% (UORED) and 22.0\,\% (HAR); CDC adds nothing where no grid threshold above $-1$ could be certified
+(HUST, UORED, HAR at every $\alpha$; Sleep-EDF below $\alpha = 0.1$).
 \todo{Lam Quoc 2026 full text unread (novelty-log 2026-12-02)}
 
 \subsection{Using neighbouring windows\expl}

@@ -57,6 +57,32 @@ def context(p: np.ndarray, unit: np.ndarray, k: int, two_sided: bool) -> np.ndar
     return np.hstack(cols)
 
 
+OFFSET_GRID = np.linspace(-2.0, 2.0, 41)  # per-class log-probability offsets (fixed before any run)
+
+
+def tune_offsets(logp: np.ndarray, y: np.ndarray, rounds: int = 3) -> np.ndarray:
+    """Per-class additive log-probability offsets that maximise macro-F1 of argmax(logp + o),
+    by coordinate ascent on the given (out-of-fold, ptrain-only) predictions."""
+    off = np.zeros(logp.shape[1])
+    best = f1_score(y, (logp + off).argmax(1), average="macro")
+    for _ in range(rounds):
+        for c in range(logp.shape[1]):
+            for v in OFFSET_GRID:
+                trial = off.copy()
+                trial[c] = v
+                f = f1_score(y, (logp + trial).argmax(1), average="macro")
+                if f > best + 1e-9:
+                    best, off = f, trial
+    return off
+
+
+def full_logp(m: LogisticRegression, x: np.ndarray, k: int) -> np.ndarray:
+    """log P over all k classes (a class missing from the fit gets log 1e-9)."""
+    out = np.full((len(x), k), np.log(1e-9))
+    out[:, m.classes_] = np.log(np.clip(m.predict_proba(x), 1e-9, None))
+    return out
+
+
 def fit(x: np.ndarray, y: np.ndarray) -> LogisticRegression:
     return LogisticRegression(C=1.0, max_iter=3000, class_weight="balanced").fit(x, y)
 
@@ -81,25 +107,45 @@ def main(argv: list[str]) -> None:
             "fold": fold.name,
             "f_raw_test_macro_f1": float(f1_score(lab[te], f_raw[te], average="macro")),
         }
+        # few-unit datasets (HUST, UORED: 3-4 ptrain units) fall back to leave-one-unit-out
+        n_inner = min(5, len(np.unique(unit[pt])))
+        if n_inner < 2:
+            raise ValueError(f"{fold}: ptrain has fewer than 2 units, no inner CV possible")
+        rec["inner_folds"] = n_inner
+        k_cls = int(lab.max()) + 1
+        lp = np.log(
+            np.clip(p, 1e-9, None)
+        )  # f_raw alone, offsets tuned on ptrain (honest: f_raw saw train)
+        off0 = tune_offsets(lp[pt], lab[pt])
+        rec["f_raw_offsets_test_macro_f1"] = float(
+            f1_score(lab[te], (lp[te] + off0).argmax(1), average="macro")
+        )
         for two in (False, True):
             name = "two_sided" if two else "causal"
             inner = {}
             for k in KS:
                 x = context(p, unit, k, two)
                 scores = []
-                for a, b in GroupKFold(5).split(x[pt], lab[pt], unit[pt]):
+                for a, b in GroupKFold(n_inner).split(x[pt], lab[pt], unit[pt]):
                     m = fit(x[pt][a], lab[pt][a])
                     scores.append(f1_score(lab[pt][b], m.predict(x[pt][b]), average="macro"))
                 inner[k] = float(np.mean(scores))
             best = max(inner, key=lambda k: inner[k])
             x = context(p, unit, best, two)
+            oof = np.zeros((int(pt.sum()), k_cls))  # out-of-fold ptrain log-probs at the chosen K
+            for a, b in GroupKFold(n_inner).split(x[pt], lab[pt], unit[pt]):
+                oof[b] = full_logp(fit(x[pt][a], lab[pt][a]), x[pt][b], k_cls)
+            off = tune_offsets(oof, lab[pt])
             m = fit(x[pt], lab[pt])
             yhat = m.predict(x[te])
+            yhat_off = (full_logp(m, x[te], k_cls) + off).argmax(1)
             change = (yhat[1:] != yhat[:-1])[(unit[te][1:] == unit[te][:-1])].mean()
             rec[name] = {
                 "inner_cv_macro_f1": inner,
                 "k": best,
                 "test_macro_f1": float(f1_score(lab[te], yhat, average="macro")),
+                "offsets": off.tolist(),
+                "test_macro_f1_offsets": float(f1_score(lab[te], yhat_off, average="macro")),
                 "test_change_rate": float(change),
             }
         rows.append(rec)

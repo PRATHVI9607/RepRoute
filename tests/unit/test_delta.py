@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from kai.certify import delta
 
@@ -99,3 +100,30 @@ def test_threshold_is_valid_over_random_calib_test_splits() -> None:
         se = np.std(loss, ddof=1) / np.sqrt(len(loss))
         assert np.mean(loss) <= alpha + 3 * se
         assert max(loss) > 0  # not vacuous: some suppression happens
+
+
+def test_monotonisation_matters() -> None:
+    """A raw loss that falls along the grid (0.417 at τ=0.3, 0.333 at τ=0.6): CRC must use the
+    running max, so τ=0.6 is not certified at α=0.69 though its raw loss alone would pass."""
+    d = np.array([2, 0, 1, 1, 1, 2, 1, 1, 1, 0, 0, 0])
+    p = np.array(
+        [[0.5, 0.2, 0.6], [0.0, 0.8, 0.4], [0.3, 0.7, 0.9], [0.2, 0.5, 0.9], [0.3, 0.2, 0.3],
+         [0.2, 0.7, 0.4], [1.0, 0.5, 0.3], [0.8, 0.9, 0.5], [0.4, 0.6, 0.5], [0.6, 0.1, 0.8],
+         [0.6, 0.9, 0.9], [0.2, 1.0, 0.2]]
+    )  # fmt: skip
+    first, unit, grid = np.eye(1, 12, dtype=bool)[0], np.zeros(12, int), np.array([-1.0, 0.3, 0.6])
+    raw = delta.raw_losses(d, first, unit, p, grid, 4)[:, 0]
+    assert raw == pytest.approx([0.0, 5 / 12, 4 / 12])
+    lt = delta.monotone_losses(d, first, unit, p, grid, 4)[:, 0]
+    assert lt == pytest.approx([0.0, 5 / 12, 5 / 12])
+    tau, gap = delta.cdc_calibrate(d, first, unit, p, np.ones(12, bool), 0.69, grid, 4)
+    assert (tau, gap) == (-1.0, 0.0)
+
+
+def test_calibrate_rejects_bad_grid_and_nan_scores() -> None:
+    d, first, unit = np.array([0, 1]), np.array([True, False]), np.zeros(2, int)
+    p, m = np.full((2, 2), 0.5), np.ones(2, bool)
+    with pytest.raises(RuntimeError):
+        delta.cdc_calibrate(d, first, unit, p, m, 0.1, np.array([0.1, 0.5]), 4)
+    with pytest.raises(RuntimeError):
+        delta.cdc_calibrate(d, first, unit, np.full((2, 2), np.nan), m, 0.1, GRID, 4)

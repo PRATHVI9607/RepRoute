@@ -304,7 +304,7 @@ def delta_section() -> list[str]:
         "Guarantee (ADR 0033): the expected share of a new unit's windows whose held decision "
         "differs from f_raw's is ≤ α, under exchangeable units and with every frame delivered. It "
         "is not per fold or per unit, and not label accuracy. A τ̂ of −1 means no threshold could "
-        "be certified (too few calibration units for that α), so CDC sends exactly what b14Δ "
+        "be certified at that α (τ̂ = −1), so CDC sends exactly what b14Δ "
         "sends. The disagreement column is descriptive.",
         "",
     ]

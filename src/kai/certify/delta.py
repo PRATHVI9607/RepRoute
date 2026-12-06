@@ -96,7 +96,7 @@ def unit_losses(held: I64, d: I64, unit: npt.NDArray[np.generic]) -> F64:
 def raw_losses(
     d: I64, first: Bool, unit: npt.NDArray[np.generic], p: F64, grid: F64, heartbeat_windows: int
 ) -> F64:
-    """[len(grid), n_units] path-dependent per-unit losses L_u(τ), not monotone in τ."""
+    """[len(grid), n_units] path-dependent per-unit losses L_u(τ); need not be monotone in τ."""
     rows = [unit_losses(replay(d, first, p, float(t), heartbeat_windows)[0], d, unit) for t in grid]
     return np.stack(rows)
 
@@ -121,8 +121,10 @@ def cdc_calibrate(
 ) -> tuple[float, float]:
     """(τ̂, monotonisation gap): see `cdc_threshold`. The gap is mean_u(L̃_u − L_u) at τ̂ on calib,
     how much the monotonisation costs; it is descriptive."""
-    assert grid[0] < 0, "grid[0] must suppress nothing"
     m = calib_mask
+    # RuntimeError, not ValueError: callers treat ValueError as "no delta model" (ADR 0034)
+    if grid[0] >= 0 or not np.isfinite(p[m]).all():
+        raise RuntimeError("grid[0] must be < 0 (suppress nothing) and scores must be finite")
     raw = raw_losses(d[m], first[m], unit[m], p[m], grid, heartbeat_windows)
     lt = np.maximum.accumulate(raw, axis=0)
     n = lt.shape[1]
