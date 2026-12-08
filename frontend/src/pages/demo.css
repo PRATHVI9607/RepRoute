@@ -47,3 +47,12 @@
 .table-wrap th[scope="row"] { color: var(--text); font-size: var(--font-table-body); font-weight: 550; }
 @media (max-width: 1100px) { .replay-grid { grid-template-columns: minmax(0, 1fr); } .steps li::after { display: none; } }
 @media (max-width: 680px) { .stat-value { font-size: 34px; } .replay-controls .button { width: 100%; } }
+.night-step { display: block; width: 100%; height: 64px; }
+.night-bytes { display: block; width: 100%; height: 40px; border-radius: 4px; background: #eef2f4; }
+.night-f1 { width: 100%; margin: 12px 0 4px; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.night-f1 caption { padding-bottom: 4px; color: var(--text-secondary); text-align: left; font-size: 12px; }
+.night-f1 th, .night-f1 td { padding: 4px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+.whatif-slider { display: flex; align-items: center; gap: 12px; margin: 4px 0 12px; }
+.whatif-slider input { flex: 1 1 220px; accent-color: var(--accent); }
+.replay-controls select { min-height: 34px; margin-left: 6px; }
+tr[aria-current] td { background: var(--accent-soft); font-weight: 550; }

@@ -544,6 +544,10 @@ npm run dev
 
 Open `http://localhost:5173`. The API base defaults to `http://localhost:8000/api`; set `VITE_API_BASE_URL` before starting Vite to use another API URL. API documentation is served at `http://localhost:8000/docs`.
 
+### One command
+
+`make demo` starts the API (`:8000`) and the UI (`:5173`); Ctrl+C stops both. Open `http://localhost:5173`: the Live Demo page also shows the Sleep-EDF night replay and the link-speed what-if, and **Before / After** lists the exploratory macro-F1 gains and losses. Run `make demo-replay` first if `experiments/demo/` is missing, then `KAI_WORK=transfer/sleepedf uv run --no-sync python scripts/demo_night.py`. Setting `REPLAY_TOKEN` (and `REPLAY_IN`, `REPLAY_OUT`) also starts the local SHHS replay service on `:8765`; see `docs/shhs-prototype-testing.md`.
+
 ### Dashboard routes
 
 The dashboard routes cover the research overview, datasets and models, 64 ms window analysis, representation profiles, certification, selection costs, network/system evaluation, experiments and hypotheses, decision inspection, and research artifacts. Global search opens with Ctrl+K (or ⌘K) and queries live API results for datasets, experiments, run IDs, representations, policies, artifacts, and hypotheses. Experiment comparison reports compatibility fields and numeric differences. Decision Inspector stays unavailable unless a validated per-window decision log is present.

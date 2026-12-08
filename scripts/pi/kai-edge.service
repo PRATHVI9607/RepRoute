@@ -1,0 +1,21 @@
+[Unit]
+Description=Kai edge runtime (replay to the cloud)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@USER@
+WorkingDirectory=@DIR@
+ExecStart=@DIR@/run_edge.sh
+# a failed run (link lost, bundle mismatch) is retried; the runtime itself backs off while connecting
+Restart=on-failure
+RestartSec=15
+StartLimitIntervalSec=300
+StartLimitBurst=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=kai-edge
+
+[Install]
+WantedBy=multi-user.target

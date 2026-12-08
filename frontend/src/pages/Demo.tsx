@@ -4,6 +4,8 @@ import { ErrorState, Loading } from '../components/State'
 import { Kpis } from '../components/demo/Kpis'
 import { Replay } from '../components/demo/Replay'
 import { HowItWorks } from '../components/demo/HowItWorks'
+import { NightReplay } from '../components/demo/NightReplay'
+import { BandwidthWhatIf } from '../components/demo/BandwidthWhatIf'
 import { Reviewer } from '../components/demo/Reviewer'
 import { POLICIES } from '../lib/demo'
 import type { DemoWindow } from '../types/demo'
@@ -14,6 +16,7 @@ export function Demo() {
   const delta = useQuery({ queryKey: ['delta-results'], queryFn: api.deltaResults })
   const confirmatory = useQuery({ queryKey: ['confirmatory', 'shhs'], queryFn: () => api.confirmatory('shhs'), retry: 0 })
   const streams = useQueries({ queries: POLICIES.map(p => ({ queryKey: ['demo-stream', p.id], queryFn: () => api.demoStream(p.id) })) })
+  const night = useQuery({ queryKey: ['demo-night'], queryFn: api.demoNight, retry: 0 })
   const shhs = delta.data?.datasets.find(d => d.dataset === 'shhs') ?? delta.data?.datasets[0]
   const byPolicy: Record<string, DemoWindow[]> = {}
   streams.forEach((q, i) => { if (q.data) byPolicy[POLICIES[i].id] = q.data.windows })
@@ -26,6 +29,8 @@ export function Demo() {
     {!failure && (!summary.data || !shhs || !streamsReady) && <Loading label="Loading demo data" />}
     {summary.data && shhs && <Kpis shhs={shhs.summary} summary={summary.data} />}
     {summary.data && streamsReady && <Replay summary={summary.data} streams={byPolicy} />}
+    {night.data && <NightReplay night={night.data} />}
+    <BandwidthWhatIf />
     <HowItWorks />
     {delta.data && summary.data && <Reviewer results={delta.data} confirmatory={confirmatory.data} alpha={summary.data.alpha} />}
   </>

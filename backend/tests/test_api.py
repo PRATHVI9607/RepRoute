@@ -443,3 +443,74 @@ def test_csv_records_keep_leading_zero_ids(tmp_path) -> None:
     rows, error = repository.csv_records(path)
     assert error is None
     assert rows == [{"id": "0001", "x": 0.5, "z": 0.0}]
+
+
+def test_context_results_endpoint(work) -> None:
+    body = client.get("/api/context-results").json()
+    assert body["status"] == "exploratory"
+    assert body["datasets"][0]["candidates"]
+    assert body["speech_w2v"]["macro_f1"] == pytest.approx(0.9688629264317747)
+
+
+def test_context_results_missing_is_404(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(repository, "DATA_ROOT", tmp_path)
+    assert client.get("/api/context-results").status_code == 404
+    assert client.get("/api/demo/night").status_code == 404
+
+
+def test_demo_night_is_served_from_the_fixture(work) -> None:
+    body = client.get("/api/demo/night").json()
+    assert body["participant"] == "participant A"
+    assert len(body["label"]) == len(body["f_raw"]) == len(body["causal"]) == len(body["two_sided"])
+    assert body["n_windows"] == len(body["label"])
+
+
+def _e3_fixture(root: Path) -> None:
+    import pandas as pd
+
+    rows = []
+    for policy, cost in (("kai_s1_v0", 100.0), ("b14_edge_inference", 30.0), ("b1_raw", 9.0)):
+        for bw in (64000.0, 1000000.0):
+            rows.append(
+                {
+                    "fold": "s0_r0f0",
+                    "link": "static",
+                    "bandwidth_bps": bw,
+                    "deadline_ms": 250.0,
+                    "load": 0.0,
+                    "n_sensors": 1,
+                    "alpha": 0.05,
+                    "policy": policy,
+                    "cost": cost * (10 if bw < 1e6 else 1),
+                    "bytes": cost,
+                    "slo_violation": 0.0,
+                    "rate_certified": 1.0,
+                    "share/r0_raw": 0.25 if policy == "kai_s1_v0" else 1.0,
+                    "share/r2a_wavelet": 0.75 if policy == "kai_s1_v0" else 0.0,
+                }
+            )
+    target = root / "transfer/sleepedf/experiments/e3"
+    target.mkdir(parents=True)
+    pd.DataFrame(rows).to_parquet(target / "results.parquet")
+
+
+def test_bandwidth_whatif_reads_the_stored_grid(monkeypatch, tmp_path) -> None:
+    _e3_fixture(tmp_path)
+    monkeypatch.setattr(repository, "DATA_ROOT", tmp_path)
+    body = client.get("/api/bandwidth-whatif?dataset=sleepedf").json()
+    assert [r["bandwidth_bps"] for r in body["bandwidths"]] == [64000.0, 1000000.0]
+    fast = body["bandwidths"][1]
+    assert fast["kai"]["top_rep"] == "r2a_wavelet"
+    assert fast["cost_ratio"] == pytest.approx(100 / 30)
+    assert body["bandwidths"][0]["kai"]["cost"] == pytest.approx(1000.0)
+    assert body["source"].endswith("transfer/sleepedf/experiments/e3/results.parquet")
+
+
+@pytest.mark.parametrize(
+    ("query", "status"),
+    [("experiment=e9", 404), ("dataset=nope", 404), ("alpha=0.5", 422), ("deadline_ms=7", 422), ("dataset=..%2Fx", 422)],
+)
+def test_bandwidth_whatif_rejects_unknown_inputs(monkeypatch, tmp_path, query, status) -> None:
+    _e3_fixture(tmp_path)
+    monkeypatch.setattr(repository, "DATA_ROOT", tmp_path)
+    assert client.get(f"/api/bandwidth-whatif?{query}").status_code == status

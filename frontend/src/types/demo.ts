@@ -14,3 +14,56 @@ export interface DeltaSummary {
 }
 export interface DeltaResults { status: string; note: string; datasets: Array<{ dataset: string; summary: DeltaSummary }> }
 export interface Confirmatory { dataset: string; heading: string; source: string; rows: Array<{ hypothesis: string; threshold: string; p: string; holm_p: string; nb_p: string; verdict: string }> }
+
+/** scripts/demo_night.py: one held-out Sleep-EDF night, participant id anonymised. */
+export interface NightData {
+  dataset: string
+  participant: string
+  fold: string
+  n_windows: number
+  period_s: number
+  stages: string[]
+  label: number[]
+  f_raw: number[]
+  causal: number[]
+  two_sided: number[]
+  k: { causal: number; two_sided: number }
+  night_macro_f1: { f_raw: number; causal: number; two_sided: number }
+  fold_macro_f1: { f_raw: number; causal: number; two_sided: number }
+  bytes_policy: string | null
+  wire_bytes: number[] | null
+  wire_bytes_total: number | null
+  bytes_note: string | null
+  note: string
+}
+
+/** docs/research/context-head.json (scripts/context_report.py --json). */
+export interface Spread { mean: number; min: number; max: number }
+export interface Candidate extends Spread { name: string; kind: string; delta_mean: number; folds_up: number }
+export type ContextDataset = { dataset: string; folds: number; f_raw: Spread; candidates: Candidate[]; best: Candidate | null }
+export interface ContextResults {
+  status: string
+  note: string
+  datasets: ContextDataset[]
+  speech_w2v: { dataset: string; f_raw: number; macro_f1: number; delta: number; source: string[] } | null
+}
+
+/** /api/bandwidth-whatif: fold means of a stored E3 grid, one row per stored link speed. */
+export interface WhatIfRow {
+  bandwidth_bps: number
+  kai: { cost: number; bytes: number; slo_violation: number; rate_certified: number; shares: Record<string, number>; top_rep: string }
+  b14: { cost: number; bytes: number; slo_violation: number }
+  cost_ratio: number | null
+}
+export interface WhatIf {
+  dataset: string
+  experiment: string
+  alpha: number
+  deadline_ms: number
+  grid: { link: string; n_sensors: number; load: number }
+  policies: { kai: string; baseline: string }
+  options: { alphas: number[]; deadlines_ms: number[] }
+  source: string
+  n_folds: number
+  bandwidths: WhatIfRow[]
+}

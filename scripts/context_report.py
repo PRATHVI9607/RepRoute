@@ -4,13 +4,20 @@
 Label macro-F1 on test units, not agreement with f_raw; added after the results were seen, no test,
 no certificate. Every dataset that has a `context_head.json` is listed, losses included.
 
-    uv run --no-sync python scripts/context_report.py [--out docs/research/context-head.md]
+    uv run --no-sync python scripts/context_report.py [--out docs/research/context-head.md] \
+        [--json docs/research/context-head.json]
+
+`--json` writes the same numbers as data for the frontend before/after page: per dataset f_raw,
+every context variant and every stored encoder run (losses included), the best exploratory candidate
+(picked after seeing the results, so a selection, not a certified method), and the speech w2v
+f_raw (its e1 summary).
 """
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Annotated
 
 import numpy as np
 import typer
@@ -84,8 +91,99 @@ def fm_table() -> list[str]:
     return lines
 
 
-def main(out: Path = OUT) -> None:
+def stat(v: np.ndarray) -> dict[str, float]:
+    return {"mean": float(v.mean()), "min": float(v.min()), "max": float(v.max())}
+
+
+def encoder_runs() -> list[dict]:
+    out = []
+    for p in sorted(ROOT.glob("transfer/*/experiments/ecg_fm*.json")):
+        rows = json.loads(p.read_text())["folds"]
+        f0 = np.array([r["f_raw_test_macro_f1"] for r in rows])
+        f1 = np.array([r["test_macro_f1"] for r in rows])
+        out.append(
+            {
+                "dataset": p.parents[1].name,
+                "name": f"ECGFounder {p.stem.removeprefix('ecg_fm') or 'default'} "
+                f"(variant {rows[0]['variant']})",
+                "source": str(p.relative_to(ROOT)),
+                "folds": len(rows),
+                "f_raw": stat(f0),
+                "macro_f1": stat(f1),
+                "delta_mean": float((f1 - f0).mean()),
+                "folds_up": int((f1 > f0).sum()),
+            }
+        )
+    return out
+
+
+def speech_w2v() -> dict | None:
+    """Speech: original f_raw (wave) vs the w2v f_raw, both from the stored e1 summaries."""
+    paths = {
+        n: ROOT / "transfer" / n / "experiments" / "e1" / "summary.json"
+        for n in ("speechcmd", "speechcmd_w2v")
+    }
+    if not all(p.exists() for p in paths.values()):
+        return None
+    f = {n: json.loads(p.read_text())["f_raw_macro_f1"] for n, p in paths.items()}
+    return {
+        "dataset": "speechcmd",
+        "f_raw": f["speechcmd"],
+        "macro_f1": f["speechcmd_w2v"],
+        "delta": f["speechcmd_w2v"] - f["speechcmd"],
+        "source": [str(p.relative_to(ROOT)) for p in paths.values()],
+    }
+
+
+def as_json(data: dict[str, list[dict]]) -> dict:
+    encoders = encoder_runs()
+    datasets = []
+    for name, rows in data.items():
+        base = np.array([r["f_raw_test_macro_f1"] for r in rows], dtype=float)
+        cands = []
+        for label, get in list(VARIANTS.items())[1:]:
+            try:
+                v = np.array([get(r) for r in rows], dtype=float)
+            except KeyError:
+                continue
+            cands.append(
+                {"name": label, "kind": "context head", **stat(v)}
+                | {"delta_mean": float((v - base).mean()), "folds_up": int((v > base).sum())}
+            )
+        cands.extend(
+            {"name": e["name"], "kind": "pretrained encoder", **e["macro_f1"]}
+            | {"delta_mean": e["delta_mean"], "folds_up": e["folds_up"]}
+            for e in encoders
+            if e["dataset"] == name
+        )
+        best = max(cands, key=lambda c: c["mean"]) if cands else None
+        datasets.append(
+            {
+                "dataset": name,
+                "folds": len(rows),
+                "f_raw": stat(base),
+                "candidates": cands,
+                "best": best,
+            }
+        )
+    return {
+        "status": "exploratory",
+        "note": "Added after seeing results; best = highest mean over the candidates listed, a "
+        "selection, not a certified method. Label macro-F1 on test units, per-fold mean.",
+        "datasets": datasets,
+        "speech_w2v": speech_w2v(),
+    }
+
+
+def main(
+    out: Path = OUT,
+    json_out: Annotated[
+        Path | None, typer.Option("--json", help="also write the data as JSON")
+    ] = None,
+) -> None:
     data = runs()
+    if json_out is not None:
+        json_out.write_text(json.dumps(as_json(data), indent=1) + "\n")
     head = "| dataset | folds | " + " | ".join(VARIANTS) + " |"
     lines = [
         "# Context head across datasets (exploratory)",

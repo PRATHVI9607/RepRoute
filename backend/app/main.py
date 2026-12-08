@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from . import repository as repo
+from . import whatif
 from .schemas import (
     ArtifactRecord,
     CertificationDashboard,
@@ -1523,4 +1524,69 @@ def confirmatory(dataset: str) -> dict[str, Any]:
         "heading": body.splitlines()[0],
         "rows": rows,
         "source": f"docs/research/results-{dataset}.md",
+    }
+
+
+
+# ---- Night replay, before/after results and bandwidth what-if (exploratory, read-only) -------------
+@app.get("/api/demo/night")
+def demo_night() -> dict[str, Any]:
+    """One held-out Sleep-EDF night written by scripts/demo_night.py (never SHHS)."""
+    value = repo.read_json(_demo_file("night-sleepedf.json"))
+    if not isinstance(value, dict) or not isinstance(value.get("label"), list):
+        raise HTTPException(422, detail="Night replay file is malformed.")
+    return value
+
+
+@app.get("/api/context-results")
+def context_results() -> dict[str, Any]:
+    """docs/research/context-head.json, written by `scripts/context_report.py --json`."""
+    path = repo.safe_path(repo.DATA_ROOT, "docs/research/context-head.json")
+    value = repo.read_json(path) if path else None
+    if path is None or not isinstance(value, dict) or not isinstance(value.get("datasets"), list):
+        raise HTTPException(404, detail="docs/research/context-head.json is not available.")
+    return value
+
+
+WHATIF_EXPERIMENTS = ("e3", "e3_slow10")
+
+
+def _e3_grid(dataset: str, experiment: str) -> Path | None:
+    workspace = resolve_dataset_workspace(dataset, experiment)
+    relative = Path("transfer") / workspace / "experiments" if workspace else Path("experiments")
+    path = repo.safe_path(repo.DATA_ROOT, relative / experiment / "results.parquet")
+    return path if path and path.is_file() else None
+
+
+@app.get("/api/bandwidth-whatif")
+def bandwidth_whatif(
+    dataset: str = Query(default="sleepedf", pattern=r"^[a-z0-9_-]+$"),
+    experiment: str = "e3",
+    alpha: float = 0.05,
+    deadline_ms: float = 250.0,
+) -> dict[str, Any]:
+    """Kai versus b14 at each stored link speed of an E3 grid (static link, 1 sensor, no load)."""
+    if experiment not in WHATIF_EXPERIMENTS:
+        raise HTTPException(
+            404, detail=f"Unknown experiment; expected one of {', '.join(WHATIF_EXPERIMENTS)}."
+        )
+    path = _e3_grid(dataset, experiment)
+    if path is None:
+        raise HTTPException(404, detail=f"No stored {experiment} grid for {dataset}.")
+    options = whatif.grid_options(path)
+    if alpha not in options["alphas"] or deadline_ms not in options["deadlines_ms"]:
+        raise HTTPException(
+            422, detail=f"alpha and deadline_ms must be stored grid values: {options}."
+        )
+    body = whatif.per_bandwidth(path, alpha, deadline_ms)
+    return {
+        "dataset": dataset,
+        "experiment": experiment,
+        "alpha": alpha,
+        "deadline_ms": deadline_ms,
+        "grid": {"link": whatif.LINK, "n_sensors": whatif.N_SENSORS, "load": whatif.LOAD},
+        "policies": {"kai": whatif.KAI, "baseline": whatif.BASELINE},
+        "options": options,
+        "source": repo.display_path(path),
+        **body,
     }

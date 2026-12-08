@@ -111,4 +111,4 @@ is a verdict). `contracts/` is unchanged.
 - **Claim.** The CRC statement above holds for the score model and grid it was calibrated with, on
   the stream protocol of the calibration (all windows of a unit, in order, every frame delivered).
   A demo run on one night is one sample, not evidence for it.
-- Tests: `tests/e2e/test_delta_runtime.py`. Demo: `make demo` (`scripts/demo.py`).
+- Tests: `tests/e2e/test_delta_runtime.py`. Demo: `make demo-replay` (`scripts/demo.py`; renamed from `make demo` on 2026-12-09).

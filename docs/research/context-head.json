@@ -1,0 +1,590 @@
+{
+ "status": "exploratory",
+ "note": "Added after seeing results; best = highest mean over the candidates listed, a selection, not a certified method. Label macro-F1 on test units, per-fold mean.",
+ "datasets": [
+  {
+   "dataset": "paderborn",
+   "folds": 15,
+   "f_raw": {
+    "mean": 0.6037358461297729,
+    "min": 0.37211813525931436,
+    "max": 0.7990738944963446
+   },
+   "candidates": [
+    {
+     "name": "f_raw + offsets",
+     "kind": "context head",
+     "mean": 0.5864677627709248,
+     "min": 0.4066589508111817,
+     "max": 0.7390598653162052,
+     "delta_mean": -0.01726808335884815,
+     "folds_up": 7
+    },
+    {
+     "name": "causal",
+     "kind": "context head",
+     "mean": 0.6029616388131264,
+     "min": 0.3326586478561634,
+     "max": 0.8973327348807865,
+     "delta_mean": -0.0007742073166466097,
+     "folds_up": 6
+    },
+    {
+     "name": "causal + offsets",
+     "kind": "context head",
+     "mean": 0.5109296774985219,
+     "min": 0.30276252857780395,
+     "max": 0.9094628045993232,
+     "delta_mean": -0.09280616863125107,
+     "folds_up": 4
+    },
+    {
+     "name": "two-sided",
+     "kind": "context head",
+     "mean": 0.5989376427308832,
+     "min": 0.3354439145750748,
+     "max": 0.8812962089060116,
+     "delta_mean": -0.004798203398889837,
+     "folds_up": 6
+    },
+    {
+     "name": "two-sided + offsets",
+     "kind": "context head",
+     "mean": 0.5074434132140181,
+     "min": 0.30748140660791207,
+     "max": 0.9290560189363407,
+     "delta_mean": -0.09629243291575502,
+     "folds_up": 4
+    }
+   ],
+   "best": {
+    "name": "causal",
+    "kind": "context head",
+    "mean": 0.6029616388131264,
+    "min": 0.3326586478561634,
+    "max": 0.8973327348807865,
+    "delta_mean": -0.0007742073166466097,
+    "folds_up": 6
+   }
+  },
+  {
+   "dataset": "har",
+   "folds": 5,
+   "f_raw": {
+    "mean": 0.7828195089053842,
+    "min": 0.7466477919126819,
+    "max": 0.8175027263727316
+   },
+   "candidates": [
+    {
+     "name": "f_raw + offsets",
+     "kind": "context head",
+     "mean": 0.7683192421233229,
+     "min": 0.7522088274053306,
+     "max": 0.7964285316424036,
+     "delta_mean": -0.0145002667820612,
+     "folds_up": 1
+    },
+    {
+     "name": "causal",
+     "kind": "context head",
+     "mean": 0.8784139233178188,
+     "min": 0.8487866620912312,
+     "max": 0.9291403480708734,
+     "delta_mean": 0.09559441441243466,
+     "folds_up": 5
+    },
+    {
+     "name": "causal + offsets",
+     "kind": "context head",
+     "mean": 0.8758714792588206,
+     "min": 0.8402652122266993,
+     "max": 0.9191351898497185,
+     "delta_mean": 0.09305197035343642,
+     "folds_up": 5
+    },
+    {
+     "name": "two-sided",
+     "kind": "context head",
+     "mean": 0.8969366539426586,
+     "min": 0.8639930575414551,
+     "max": 0.9261479448290794,
+     "delta_mean": 0.11411714503727437,
+     "folds_up": 5
+    },
+    {
+     "name": "two-sided + offsets",
+     "kind": "context head",
+     "mean": 0.8948403486604984,
+     "min": 0.8651751481062663,
+     "max": 0.9314612144725132,
+     "delta_mean": 0.11202083975511423,
+     "folds_up": 5
+    }
+   ],
+   "best": {
+    "name": "two-sided",
+    "kind": "context head",
+    "mean": 0.8969366539426586,
+    "min": 0.8639930575414551,
+    "max": 0.9261479448290794,
+    "delta_mean": 0.11411714503727437,
+    "folds_up": 5
+   }
+  },
+  {
+   "dataset": "hust",
+   "folds": 5,
+   "f_raw": {
+    "mean": 0.6361387020791369,
+    "min": 0.40225410243599513,
+    "max": 0.8642306994290555
+   },
+   "candidates": [
+    {
+     "name": "f_raw + offsets",
+     "kind": "context head",
+     "mean": 0.6265007344988927,
+     "min": 0.48083484588968134,
+     "max": 0.8321127538462084,
+     "delta_mean": -0.009637967580244388,
+     "folds_up": 1
+    },
+    {
+     "name": "causal",
+     "kind": "context head",
+     "mean": 0.6061086904093045,
+     "min": 0.45812336749045607,
+     "max": 0.8483409945697216,
+     "delta_mean": -0.03003001166983238,
+     "folds_up": 2
+    },
+    {
+     "name": "causal + offsets",
+     "kind": "context head",
+     "mean": 0.6061086904093045,
+     "min": 0.45812336749045607,
+     "max": 0.8483409945697216,
+     "delta_mean": -0.03003001166983238,
+     "folds_up": 2
+    },
+    {
+     "name": "two-sided",
+     "kind": "context head",
+     "mean": 0.6061086904093045,
+     "min": 0.45812336749045607,
+     "max": 0.8483409945697216,
+     "delta_mean": -0.03003001166983238,
+     "folds_up": 2
+    },
+    {
+     "name": "two-sided + offsets",
+     "kind": "context head",
+     "mean": 0.6061086904093045,
+     "min": 0.45812336749045607,
+     "max": 0.8483409945697216,
+     "delta_mean": -0.03003001166983238,
+     "folds_up": 2
+    }
+   ],
+   "best": {
+    "name": "f_raw + offsets",
+    "kind": "context head",
+    "mean": 0.6265007344988927,
+    "min": 0.48083484588968134,
+    "max": 0.8321127538462084,
+    "delta_mean": -0.009637967580244388,
+    "folds_up": 1
+   }
+  },
+  {
+   "dataset": "icentia",
+   "folds": 5,
+   "f_raw": {
+    "mean": 0.6503400209401624,
+    "min": 0.6176528847327529,
+    "max": 0.6687789486255928
+   },
+   "candidates": [
+    {
+     "name": "f_raw + offsets",
+     "kind": "context head",
+     "mean": 0.6558437840712313,
+     "min": 0.6292508651079013,
+     "max": 0.679609673792308,
+     "delta_mean": 0.005503763131068884,
+     "folds_up": 4
+    },
+    {
+     "name": "causal",
+     "kind": "context head",
+     "mean": 0.6556933887846119,
+     "min": 0.6195340139915664,
+     "max": 0.6744182253706565,
+     "delta_mean": 0.00535336784444942,
+     "folds_up": 5
+    },
+    {
+     "name": "causal + offsets",
+     "kind": "context head",
+     "mean": 0.6570742091173949,
+     "min": 0.6274413180844385,
+     "max": 0.6762190207255343,
+     "delta_mean": 0.0067341881772324365,
+     "folds_up": 4
+    },
+    {
+     "name": "two-sided",
+     "kind": "context head",
+     "mean": 0.669879439364639,
+     "min": 0.6477679982190464,
+     "max": 0.6895844677078983,
+     "delta_mean": 0.019539418424476505,
+     "folds_up": 5
+    },
+    {
+     "name": "two-sided + offsets",
+     "kind": "context head",
+     "mean": 0.6744867520141522,
+     "min": 0.6500563784083555,
+     "max": 0.6908439243157991,
+     "delta_mean": 0.0241467310739897,
+     "folds_up": 5
+    },
+    {
+     "name": "ECGFounder default (variant a)",
+     "kind": "pretrained encoder",
+     "mean": 0.8736910991865603,
+     "min": 0.8511061197279366,
+     "max": 0.8832278126719889,
+     "delta_mean": 0.22335107824639772,
+     "folds_up": 5
+    },
+    {
+     "name": "ECGFounder _train (variant a)",
+     "kind": "pretrained encoder",
+     "mean": 0.8690138878489513,
+     "min": 0.84733765411008,
+     "max": 0.8776818325537784,
+     "delta_mean": 0.21867386690878896,
+     "folds_up": 5
+    }
+   ],
+   "best": {
+    "name": "ECGFounder default (variant a)",
+    "kind": "pretrained encoder",
+    "mean": 0.8736910991865603,
+    "min": 0.8511061197279366,
+    "max": 0.8832278126719889,
+    "delta_mean": 0.22335107824639772,
+    "folds_up": 5
+   }
+  },
+  {
+   "dataset": "ptbxl",
+   "folds": 5,
+   "f_raw": {
+    "mean": 0.6726136433225154,
+    "min": 0.6648533937849556,
+    "max": 0.6787330771498329
+   },
+   "candidates": [
+    {
+     "name": "f_raw + offsets",
+     "kind": "context head",
+     "mean": 0.6635435756913906,
+     "min": 0.6437915853970387,
+     "max": 0.6730048543726862,
+     "delta_mean": -0.009070067631124723,
+     "folds_up": 1
+    },
+    {
+     "name": "causal",
+     "kind": "context head",
+     "mean": 0.6701097101837608,
+     "min": 0.6651476646543788,
+     "max": 0.6756303830190588,
+     "delta_mean": -0.0025039331387545216,
+     "folds_up": 2
+    },
+    {
+     "name": "causal + offsets",
+     "kind": "context head",
+     "mean": 0.6695467348552764,
+     "min": 0.6651680932702276,
+     "max": 0.6741245477328408,
+     "delta_mean": -0.0030669084672389157,
+     "folds_up": 2
+    },
+    {
+     "name": "two-sided",
+     "kind": "context head",
+     "mean": 0.6701097101837608,
+     "min": 0.6651476646543788,
+     "max": 0.6756303830190588,
+     "delta_mean": -0.0025039331387545216,
+     "folds_up": 2
+    },
+    {
+     "name": "two-sided + offsets",
+     "kind": "context head",
+     "mean": 0.6695467348552764,
+     "min": 0.6651680932702276,
+     "max": 0.6741245477328408,
+     "delta_mean": -0.0030669084672389157,
+     "folds_up": 2
+    },
+    {
+     "name": "ECGFounder default (variant a)",
+     "kind": "pretrained encoder",
+     "mean": 0.7130873326011723,
+     "min": 0.6971068462984812,
+     "max": 0.7246895213581362,
+     "delta_mean": 0.04047368927865691,
+     "folds_up": 5
+    },
+    {
+     "name": "ECGFounder _b (variant b)",
+     "kind": "pretrained encoder",
+     "mean": 0.6922238122484948,
+     "min": 0.6744019124323183,
+     "max": 0.7050934114712332,
+     "delta_mean": 0.019610168925979443,
+     "folds_up": 5
+    },
+    {
+     "name": "ECGFounder _train (variant a)",
+     "kind": "pretrained encoder",
+     "mean": 0.7093329440208599,
+     "min": 0.6867843804000567,
+     "max": 0.7205337006455349,
+     "delta_mean": 0.03671930069834457,
+     "folds_up": 5
+    },
+    {
+     "name": "ECGFounder _wide (variant a)",
+     "kind": "pretrained encoder",
+     "mean": 0.7130873326011723,
+     "min": 0.6971068462984812,
+     "max": 0.7246895213581362,
+     "delta_mean": 0.04047368927865691,
+     "folds_up": 5
+    }
+   ],
+   "best": {
+    "name": "ECGFounder default (variant a)",
+    "kind": "pretrained encoder",
+    "mean": 0.7130873326011723,
+    "min": 0.6971068462984812,
+    "max": 0.7246895213581362,
+    "delta_mean": 0.04047368927865691,
+    "folds_up": 5
+   }
+  },
+  {
+   "dataset": "shhs",
+   "folds": 5,
+   "f_raw": {
+    "mean": 0.6563968626188721,
+    "min": 0.6499511549808282,
+    "max": 0.6625247154432201
+   },
+   "candidates": [
+    {
+     "name": "f_raw + offsets",
+     "kind": "context head",
+     "mean": 0.6619725800805734,
+     "min": 0.6568058959398033,
+     "max": 0.6673705969352267,
+     "delta_mean": 0.005575717461701335,
+     "folds_up": 5
+    },
+    {
+     "name": "causal",
+     "kind": "context head",
+     "mean": 0.6957396619365256,
+     "min": 0.6907863935008474,
+     "max": 0.7039420275025959,
+     "delta_mean": 0.03934279931765359,
+     "folds_up": 5
+    },
+    {
+     "name": "causal + offsets",
+     "kind": "context head",
+     "mean": 0.7119281603883371,
+     "min": 0.7051898371149068,
+     "max": 0.7201872849736785,
+     "delta_mean": 0.05553129776946504,
+     "folds_up": 5
+    },
+    {
+     "name": "two-sided",
+     "kind": "context head",
+     "mean": 0.7068222013980558,
+     "min": 0.7007285502870582,
+     "max": 0.7151820410749792,
+     "delta_mean": 0.05042533877918378,
+     "folds_up": 5
+    },
+    {
+     "name": "two-sided + offsets",
+     "kind": "context head",
+     "mean": 0.7245020882761748,
+     "min": 0.7181342895266362,
+     "max": 0.7315534082758303,
+     "delta_mean": 0.06810522565730275,
+     "folds_up": 5
+    }
+   ],
+   "best": {
+    "name": "two-sided + offsets",
+    "kind": "context head",
+    "mean": 0.7245020882761748,
+    "min": 0.7181342895266362,
+    "max": 0.7315534082758303,
+    "delta_mean": 0.06810522565730275,
+    "folds_up": 5
+   }
+  },
+  {
+   "dataset": "sleepedf",
+   "folds": 5,
+   "f_raw": {
+    "mean": 0.6708569829215538,
+    "min": 0.6543773650079514,
+    "max": 0.6954975734313924
+   },
+   "candidates": [
+    {
+     "name": "f_raw + offsets",
+     "kind": "context head",
+     "mean": 0.671816504593275,
+     "min": 0.6495098742526747,
+     "max": 0.7004738169909255,
+     "delta_mean": 0.0009595216717214194,
+     "folds_up": 3
+    },
+    {
+     "name": "causal",
+     "kind": "context head",
+     "mean": 0.7179736757655657,
+     "min": 0.6972640922000443,
+     "max": 0.7324471491436807,
+     "delta_mean": 0.04711669284401201,
+     "folds_up": 5
+    },
+    {
+     "name": "causal + offsets",
+     "kind": "context head",
+     "mean": 0.729503210567802,
+     "min": 0.7024635018379997,
+     "max": 0.751420485608865,
+     "delta_mean": 0.05864622764624838,
+     "folds_up": 5
+    },
+    {
+     "name": "two-sided",
+     "kind": "context head",
+     "mean": 0.7305082300600609,
+     "min": 0.7124438379431904,
+     "max": 0.7450163525240219,
+     "delta_mean": 0.0596512471385072,
+     "folds_up": 5
+    },
+    {
+     "name": "two-sided + offsets",
+     "kind": "context head",
+     "mean": 0.7438994206064968,
+     "min": 0.7203200593206633,
+     "max": 0.7634449161325063,
+     "delta_mean": 0.07304243768494334,
+     "folds_up": 5
+    }
+   ],
+   "best": {
+    "name": "two-sided + offsets",
+    "kind": "context head",
+    "mean": 0.7438994206064968,
+    "min": 0.7203200593206633,
+    "max": 0.7634449161325063,
+    "delta_mean": 0.07304243768494334,
+    "folds_up": 5
+   }
+  },
+  {
+   "dataset": "uored",
+   "folds": 5,
+   "f_raw": {
+    "mean": 0.7512371010037746,
+    "min": 0.3660167504187604,
+    "max": 0.9658217057526538
+   },
+   "candidates": [
+    {
+     "name": "f_raw + offsets",
+     "kind": "context head",
+     "mean": 0.7430703308117279,
+     "min": 0.4351811999481244,
+     "max": 0.8921943967530375,
+     "delta_mean": -0.00816677019204668,
+     "folds_up": 2
+    },
+    {
+     "name": "causal",
+     "kind": "context head",
+     "mean": 0.7743163091654117,
+     "min": 0.38684234822405994,
+     "max": 0.9834134202869634,
+     "delta_mean": 0.02307920816163712,
+     "folds_up": 3
+    },
+    {
+     "name": "causal + offsets",
+     "kind": "context head",
+     "mean": 0.7709292519463199,
+     "min": 0.38684234822405994,
+     "max": 0.9770553056017612,
+     "delta_mean": 0.019692150942545273,
+     "folds_up": 3
+    },
+    {
+     "name": "two-sided",
+     "kind": "context head",
+     "mean": 0.7497084607761377,
+     "min": 0.3751584699453552,
+     "max": 0.9811161580619708,
+     "delta_mean": -0.0015286402276369127,
+     "folds_up": 3
+    },
+    {
+     "name": "two-sided + offsets",
+     "kind": "context head",
+     "mean": 0.7714831943464399,
+     "min": 0.3751584699453552,
+     "max": 0.9811161580619708,
+     "delta_mean": 0.020246093342665285,
+     "folds_up": 3
+    }
+   ],
+   "best": {
+    "name": "causal",
+    "kind": "context head",
+    "mean": 0.7743163091654117,
+    "min": 0.38684234822405994,
+    "max": 0.9834134202869634,
+    "delta_mean": 0.02307920816163712,
+    "folds_up": 3
+   }
+  }
+ ],
+ "speech_w2v": {
+  "dataset": "speechcmd",
+  "f_raw": 0.916564683299581,
+  "macro_f1": 0.9688629264317747,
+  "delta": 0.05229824313219378,
+  "source": [
+   "transfer/speechcmd/experiments/e1/summary.json",
+   "transfer/speechcmd_w2v/experiments/e1/summary.json"
+  ]
+ }
+}

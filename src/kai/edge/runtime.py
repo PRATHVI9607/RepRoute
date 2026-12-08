@@ -64,6 +64,30 @@ def _validate_selector(selector: str) -> None:
         raise ValueError(f"unknown selector {selector!r}; expected one of {expected}")
 
 
+class EdgeLinkError(ConnectionError):
+    """The link to the cloud could not be (re)established, or was lost during a run."""
+
+
+def _validate_ranges(cfg: EdgeConfig) -> None:
+    """Fail loud at start: a nonsense value must not surface as a late, obscure crash."""
+    checks = (
+        (0.0 < cfg.alpha < 1.0, "alpha must be in (0, 1)"),
+        (cfg.deadline_ms > 0, "deadline_ms must be > 0"),
+        (cfg.late_cap_factor >= 1.0, "late_cap_factor must be >= 1"),
+        (cfg.period_ms > 0, "period_ms must be > 0"),
+        (cfg.load is None or 0.0 <= cfg.load <= 1.0, "load must be None or in [0, 1]"),
+        (0.0 <= cfg.p_audit <= 1.0, "p_audit must be in [0, 1]"),
+        (cfg.shape_bps is None or cfg.shape_bps > 0, "shape_bps must be None or > 0"),
+        (cfg.initial_bps > 0, "initial_bps must be > 0"),
+        (cfg.defer_buffer_windows >= 1, "defer_buffer_windows must be >= 1"),
+        (cfg.probe_s > 0, "probe_s must be > 0"),
+        (cfg.heartbeat_windows >= 1, "heartbeat_windows must be >= 1"),
+    )
+    bad = [msg for ok, msg in checks if not ok]
+    if bad:
+        raise ValueError("invalid EdgeConfig: " + "; ".join(bad))
+
+
 @dataclass(frozen=True)
 class EdgeConfig:
     alpha: float = 0.05
@@ -88,6 +112,7 @@ class EdgeConfig:
 
     def __post_init__(self) -> None:
         _validate_selector(self.selector)
+        _validate_ranges(self)
         if self.delta not in DELTA_MODES:
             raise ValueError(f"unknown delta mode {self.delta!r}; expected one of {DELTA_MODES}")
         if self.delta != "off" and self.selector != "b14":
@@ -652,6 +677,52 @@ class Edge:
             await self.writer.wait_closed()
 
 
+def _validate_run_inputs(
+    bundle: Bundle, windows: np.ndarray, window_ids: np.ndarray, host: str, port: int
+) -> None:
+    if not host:
+        raise ValueError("cloud host is empty")
+    if not 0 < port < 65536:
+        raise ValueError(f"cloud port {port} is outside 1..65535")
+    if len(windows) == 0 or len(windows) != len(window_ids):
+        raise ValueError(
+            f"need equal, non-empty windows and ids; got {len(windows)}/{len(window_ids)}"
+        )
+    expected = (bundle.manifest.window_n,)
+    if windows.shape[1:] != expected:
+        raise ValueError(f"windows have shape {windows.shape[1:]}; the bundle expects {expected}")
+
+
+async def connect_with_backoff(
+    host: str,
+    port: int,
+    max_attempts: int = 10,
+    base_s: float = 0.5,
+    cap_s: float = 8.0,
+) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
+    """Open the cloud connection, waiting base·2^k s (capped at `cap_s`) between attempts.
+
+    The cloud may still be loading its models, or the Wi-Fi may drop for a moment. After
+    `max_attempts` failures an `EdgeLinkError` names the endpoint and the last OS error.
+    """
+    last: OSError | None = None
+    for attempt in range(max_attempts):
+        try:
+            return await asyncio.open_connection(host, port)
+        except OSError as err:
+            last = err
+            if attempt + 1 < max_attempts:
+                wait_s = min(cap_s, base_s * 2.0**attempt)
+                logger.warning(
+                    "cloud %s:%d unreachable (%s); retry %d/%d in %.1f s",
+                    host, port, err, attempt + 1, max_attempts - 1, wait_s,
+                )  # fmt: skip
+                await asyncio.sleep(wait_s)
+    raise EdgeLinkError(
+        f"cannot reach the cloud at {host}:{port} after {max_attempts} attempts: {last}"
+    ) from last
+
+
 async def run_edge(
     bundle: Bundle,
     cfg: EdgeConfig,
@@ -666,23 +737,18 @@ async def run_edge(
     decision_trace: Path | None = None,
     trace_provenance: TraceProvenance | None = None,
     retain_records: bool = True,
+    max_attempts: int = 10,
 ) -> list[dict]:
     if decision_trace is not None and trace_provenance is None:
         raise ValueError("decision trace output requires explicit run provenance")
     if not retain_records and decision_trace is None:
         raise ValueError("stream-only execution requires a decision trace output")
+    _validate_run_inputs(bundle, windows, window_ids, host, port)
     if cfg.selector == "b14":
         delta_gate(bundle, cfg)  # fail before a connection is open
         if np.any(np.diff(window_ids) <= 0):  # ids restart per unit: a multi-unit stream
             raise ValueError("b14 takes one unit per run: window_ids must strictly increase")
-    for attempt in range(60):  # the cloud may still be loading its models when the edge starts
-        try:
-            reader, writer = await asyncio.open_connection(host, port)
-            break
-        except OSError:
-            if attempt == 59:
-                raise
-            await asyncio.sleep(0.5)
+    reader, writer = await connect_with_backoff(host, port, max_attempts)
     trace_writer = (
         DecisionTraceWriter(decision_trace, trace_provenance)
         if decision_trace and trace_provenance
@@ -702,6 +768,14 @@ async def run_edge(
     try:
         records = await edge.run(windows, window_ids)
         completed = True
+    except (ConnectionError, asyncio.IncompleteReadError) as err:
+        if isinstance(err, EdgeLinkError):
+            raise
+        # not retried in place: the cloud's per-connection state (held decision, pending audits)
+        # is gone, so a resumed stream would not be the run that was configured
+        raise EdgeLinkError(
+            f"link to {host}:{port} lost mid-run ({err!r}); restart the run"
+        ) from err
     finally:
         if trace_writer is not None:
             trace_writer.close(complete=completed)
