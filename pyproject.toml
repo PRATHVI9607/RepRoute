@@ -67,6 +67,10 @@ torch = [
   { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform != 'darwin'" },
   { index = "pytorch-gpu", extra = "gpu", marker = "sys_platform != 'darwin'" },
 ]
+torchaudio = [
+  { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform != 'darwin'" },
+  { index = "pytorch-gpu", extra = "gpu", marker = "sys_platform != 'darwin'" },
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/kai"]
@@ -115,7 +119,7 @@ extra_checks = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["tests"]
+pythonpath = ["tests", "."]  # "." for `from scripts import …` (scripts/ is a namespace package)
 # the default run skips `slow` (the 5-minute mini-paper); `make mini-paper` and the nightly job run it
 addopts = "-ra --strict-markers -m 'not slow' --cov=kai --cov-report=term-missing:skip-covered -n auto --dist loadgroup"
 timeout = 600
