@@ -245,7 +245,7 @@ Most of the cost on the measured 4G traces is the lateness term; a silent window
 | 0.05 | 0.0% | 0.0000 [0.0000, 0.0000] (max unit 0.000, 15 units) | -1 |
 | 0.1 | 0.0% | 0.0000 [0.0000, 0.0000] (max unit 0.000, 15 units) | -1 |
 
-Guarantee (ADR 0033): the expected share of a new unit's windows whose held decision differs from f_raw's is ≤ α, under exchangeable units and with every frame delivered. It is not per fold or per unit, and not label accuracy. A τ̂ of −1 means no threshold could be certified (too few calibration units for that α), so CDC sends exactly what b14Δ sends. The disagreement column is descriptive.
+Guarantee (ADR 0033): the expected share of a new unit's windows whose held decision differs from f_raw's is ≤ α, under exchangeable units and with every frame delivered. It is not per fold or per unit, and not label accuracy. A τ̂ of −1 means no threshold could be certified at that α, so CDC sends exactly what b14Δ sends. The disagreement column is descriptive.
 
 ## Phase diagram: theory versus measurement (E4)
 

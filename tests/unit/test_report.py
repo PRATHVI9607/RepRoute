@@ -351,6 +351,17 @@ def test_work_dataset_id_reads_the_single_split_manifest(tmp_path, monkeypatch) 
     assert report.work_dataset_id() == "hmc-v1"
 
 
+def test_held_out_unit_names_the_dataset_unit(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("KAI_WORK", str(tmp_path))
+    splits = tmp_path / "data" / "splits"
+    splits.mkdir(parents=True)
+    for v in ("v1", "v2"):  # two versions of one dataset still name one unit
+        (splits / f"sleepedf-{v}_L1_s0.json").write_text("{}")
+    assert report.held_out_unit() == "subject"
+    assert report.held_out_unit("speechcmd-v1") == "speaker"
+    assert report.held_out_unit("pu-v1") == "bearing"
+
+
 def test_everything_is_stale_when_e1_predates_the_folds(tmp_path, monkeypatch) -> None:
     import os
 

@@ -525,8 +525,8 @@ Accuracy of a logistic-regression attacker on what the cloud decodes, mean of 15
 | r3_spectral | 128 | 0.599 | 0.987 |
 | r5_ae | 32 | 0.411 | 0.699 |
 | r4_summary | 24 | 0.47 | 0.888 |
-| r7_vq | 16 | 0.389 | 0.617 |
 | r6_bottleneck | 16 | 0.338 | 0.589 |
+| r7_vq | 16 | 0.389 | 0.617 |
 
 A compact payload is not a private one: sending fewer bytes hides the waveform, not the machine's identity or its operating point, unless the numbers above are at chance.
 

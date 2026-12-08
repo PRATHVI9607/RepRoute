@@ -18,6 +18,10 @@ from kai.analysis import stats
 from kai.bench.config import ROOT, load_config, work
 
 OUT = ROOT / "docs" / "research" / "results.md"
+# The held-out unit of each dataset's L1 folds, by dataset id prefix.
+UNIT_OF = {"har": "subject", "hmc": "subject", "shhs": "subject", "sleepedf": "subject",
+           "icentia": "patient", "ptbxl": "patient", "speechcmd": "speaker"}  # fmt: skip
+UNIT = "bearing"  # set once in main(); every section reads it
 
 
 def load(name: str) -> dict | None:
@@ -304,7 +308,7 @@ def delta_section() -> list[str]:
         "Guarantee (ADR 0033): the expected share of a new unit's windows whose held decision "
         "differs from f_raw's is ≤ α, under exchangeable units and with every frame delivered. It "
         "is not per fold or per unit, and not label accuracy. A τ̂ of −1 means no threshold could "
-        "be certified at that α (τ̂ = −1), so CDC sends exactly what b14Δ "
+        "be certified at that α, so CDC sends exactly what b14Δ "
         "sends. The disagreement column is descriptive.",
         "",
     ]
@@ -754,6 +758,14 @@ def work_dataset_id() -> str:
     return ids.pop() if len(ids) == 1 else str(load_config().dataset.id)
 
 
+def held_out_unit(dataset_id: str = "") -> str:
+    """The unit L1 holds out, by dataset id prefix; default: KAI_WORK's dataset."""
+    # by prefix: a workdir may hold several versions of one dataset's splits (sleepedf-v1, -v2)
+    names = {p.name.split("-")[0] for p in (work() / "data" / "splits").glob("*_L1_*.json")}
+    prefix = dataset_id or (names.pop() if len(names) == 1 else work_dataset_id())
+    return UNIT_OF.get(prefix.split("-")[0], "bearing")
+
+
 def nb_ratio(dataset_id: str) -> float:
     """Test units / non-test units of fold 0 of this dataset's L1 split manifest (ADR 0024)."""
     splits = work() / "data" / "splits"
@@ -767,6 +779,8 @@ def nb_ratio(dataset_id: str) -> float:
 
 def main(out: Path = OUT, dataset: str = "Paderborn", dataset_id: str = "") -> None:
     """`dataset_id` (e.g. har-v1) picks the L1 split for N-B; default: the one in KAI_WORK."""
+    global UNIT  # noqa: PLW0603
+    UNIT = held_out_unit(dataset_id)
     e = {
         n: load(n)
         for n in ("e1", "e2", "e3", "e4", "e5", "e5_pi_class", "e6", "e7", "e7d", "e8", "e10")
@@ -785,7 +799,7 @@ def main(out: Path = OUT, dataset: str = "Paderborn", dataset_id: str = "") -> N
             f"Last run: git `{last.git_sha[:10]}`{' (uncommitted tree)' if last.git_dirty else ''}, "
             f"lockfile `{last.lock_hash[:10]}`, {last.created_utc}.",
             "",
-            f"Everything below is the **{task} with leave-bearings-out (L1) folds**, the "
+            f"Everything below is the **{task} with leave-{UNIT}s-out (L1) folds**, the "
             "`metered_cellular` preset unless stated, timings from the development laptop, energy "
             "modelled. Read `docs/research/hypotheses.md` for the pre-registered definitions and "
             "`docs/theory/limitations.md` before quoting any number.",
@@ -818,7 +832,7 @@ def main(out: Path = OUT, dataset: str = "Paderborn", dataset_id: str = "") -> N
             "## Gate G1 and the representation menu (E1)",
             "",
             f"- Folds: **{s['n_folds']}**. Representations profiled: **{s['n_reps_profiled']}**.",
-            f"- Reference model `f_raw`, bearing-wise test macro-F1: **{s['f_raw_macro_f1']:.3f}** "
+            f"- Reference model `f_raw`, {UNIT}-wise test macro-F1: **{s['f_raw_macro_f1']:.3f}** "
             f"(majority baseline {s['majority_macro_f1']:.3f}; threshold fixed in ADR 0004: 0.40; "
             f"`f_raw = {s.get('f_raw', '?')}`, R6 encoder `{s.get('bottleneck', '?')}`) → "
             f"G1 label-fidelity criterion {'**met**' if gate else '**not met**'}.",
@@ -877,7 +891,7 @@ def main(out: Path = OUT, dataset: str = "Paderborn", dataset_id: str = "") -> N
             "The same five folds trained with different seeds. The reference model is a deterministic fit, so "
             "its column does not move; the seed changes the learned encoders and the head search. Mean over "
             "folds per seed, then mean and standard deviation over seeds, of the disagreement with the raw "
-            "decision on test bearings:",
+            f"decision on test {UNIT}s:",
             "",
             table(seed_rows),
             "",
@@ -926,12 +940,12 @@ def main(out: Path = OUT, dataset: str = "Paderborn", dataset_id: str = "") -> N
         lines += [
             "## Certificate validity (E2)",
             "",
-            f"- **H2a** (V0, expected risk ≤ α on held-out bearings): {verdict(s['H2a_pass'], 'H2a')}.",
+            f"- **H2a** (V0, expected risk ≤ α on held-out {UNIT}s): {verdict(s['H2a_pass'], 'H2a')}.",
             f"- **H2b** (V1, ≥ 90 % of folds within α): {verdict(s['H2b_pass'])}.",
             "- Risk is the safe-set loss (worst admissible policy) for V0 / V1, and the greedy policy's "
             "loss for V2, which only promises that policy. *Mean over folds* pools each fold's test windows; "
-            "*mean over test units* first averages each bearing's windows, so every unit weighs the same. "
-            "The CI resamples whole bearings (a bearing tested in several folds is one block).",
+            f"*mean over test units* first averages each {UNIT}'s windows, so every unit weighs the same. "
+            f"The CI resamples whole {UNIT}s (a {UNIT} tested in several folds is one block).",
             "- The H2a test (one-sided, mean < α) cannot reject by design for a method whose expected risk "
             "lands at α, as CRC's does, so H2a cannot be *supported* under the pre-registered rule (threshold met "
             "**and** Holm rejection) even when the bound holds.",
@@ -1380,7 +1394,7 @@ def main(out: Path = OUT, dataset: str = "Paderborn", dataset_id: str = "") -> N
         lines += [
             "## Drift and operating-condition shift (E6)",
             "",
-            f"α = {s['alpha']}, audit probability {s['p_audit']}, 1 Mbit/s, one sensor. L1 holds bearings out; L2 additionally holds one operating condition out.",
+            f"α = {s['alpha']}, audit probability {s['p_audit']}, 1 Mbit/s, one sensor. L1 holds {UNIT}s out; L2 additionally holds one operating condition out.",
             "",
         ]
         for lv in levels:
@@ -1395,7 +1409,7 @@ def main(out: Path = OUT, dataset: str = "Paderborn", dataset_id: str = "") -> N
             *(
                 [
                     "- The probe-feature drift monitor is up on most test windows even without a condition shift: it "
-                    "detects that the test bearings differ from the calibration bearings. As a safe-mode trigger it "
+                    f"detects that the test {UNIT}s differ from the calibration {UNIT}s. As a safe-mode trigger it "
                     "would switch the system to raw-only on every new machine (ADR 0008 §5)."
                 ]
                 if s.get("L1/drift_fired", 0.0) > 0.5
@@ -1451,8 +1465,8 @@ def main(out: Path = OUT, dataset: str = "Paderborn", dataset_id: str = "") -> N
             f"Accuracy of a logistic-regression attacker on what the cloud decodes, mean of {s['n_folds']} folds. "
             f"Chance is {s['r0_raw/condition_chance']:.2f} for the operating condition "
             f"({round(1 / s['r0_raw/condition_chance'])} conditions) and "
-            f"{s['r0_raw/reid_chance']:.2f} on average for re-identification among a fold's test bearings. "
-            "Re-identification is fitted and scored on windows of the same bearings by construction: it measures "
+            f"{s['r0_raw/reid_chance']:.2f} on average for re-identification among a fold's test {UNIT}s. "
+            f"Re-identification is fitted and scored on windows of the same {UNIT}s by construction: it measures "
             "the attack, it is not a diagnosis result. No hypothesis was registered for this probe.",
             "",
             table(pd.DataFrame(rows)),
@@ -1471,7 +1485,7 @@ def main(out: Path = OUT, dataset: str = "Paderborn", dataset_id: str = "") -> N
             "## Multiple testing",
             "",
             "One-sided t-tests of each pre-registered threshold over "
-            + "folds, as pre-registered (folds of different repeats share test bearings, so these "
+            + f"folds, as pre-registered (folds of different repeats share test {UNIT}s, so these "
             "p-values are optimistic), " + "Holm–Bonferroni at 0.05 across "
             "all eight hypotheses. H2b, H4, H6 and H7 have no replication unit in this pass: they are "
             "descriptive and enter the family with p = 1. A hypothesis is called *supported* only if its "
