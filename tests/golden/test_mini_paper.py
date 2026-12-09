@@ -108,7 +108,19 @@ def test_e2_reports_every_variant_and_respects_ordering(results: dict) -> None:
 def test_e3_compares_every_policy_and_orders_them_sanely(results: dict) -> None:
     work = Path(results["_work"]["path"])
     frame = pd.read_parquet(work / "experiments" / "e3" / "results.parquet")
-    assert frame.policy.nunique() == 20  # 19 + kai_s1_v0_group (ADR 0020)
+    # the pre-registered 19 + kai_s1_v0_group (ADR 0020); every later one is exploratory
+    # (ADR 0022 auto, 0028 classical/latent/committee/static, 0030 kai_esc*, kai_s1_v0_edge)
+    assert set(frame.policy) == {
+        *("b1_raw", "b2_compress", "b3_features", "b4_best_single", "b5_context_blind"),
+        *("b8_profile_table", "b9_adaptive_threshold", "b10_two_mode", "b11_cms"),
+        *("b13_adaedge", "b14_edge_inference", "oracle"),
+        *("kai_s1_v0", "kai_s1_v1", "kai_s1_v1_per_rep", "kai_s1_v2", "kai_s2_v0"),
+        *("kai_s1_cascade", "kai_s1_v0_group", "kai_s1_v0_live", "kai_s1_v0_late"),
+        *("kai_s1_v0_lldefer", "kai_s1_auto", "kai_s1_v0_static", "kai_s1_v0_classical"),
+        *("kai_s1_v0_latent", "kai_s1_v0_abc", "kai_s1_v0_zsel", "kai_s1_v0_ab_zsel"),
+        *("kai_s1_v0_committee", "kai_s1_v0_late_committee", "kai_s1_v0_late_committee_dec"),
+        *("kai_esc", "kai_esc_group", "kai_s1_v0_edge"),
+    }
     assert frame.fold.nunique() == 2
     by = frame.groupby("policy")
     assert by.risk_sent.mean()["b1_raw"] == 0  # raw never disagrees with itself

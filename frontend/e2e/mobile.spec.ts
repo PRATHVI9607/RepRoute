@@ -11,7 +11,8 @@ test('demo is usable on a phone viewport', async ({ page }) => {
   await page.getByRole('button', { name: 'Open navigation' }).click()
   await expect(page.getByRole('link', { name: 'Live Demo' })).toBeVisible()
   await page.screenshot({ path: 'e2e/screenshots/demo-mobile-nav.png' })
-  await page.getByRole('button', { name: 'Close navigation' }).click({ force: true })
+  await page.getByRole('button', { name: 'Close navigation' }).click({ position: { x: 380, y: 400 } }) // right of the sidebar
+  await expect(page.getByTestId('kpi-cost')).toBeVisible()
   await page.screenshot({ path: 'e2e/screenshots/demo-mobile.png', fullPage: true })
   errors.expectClean()
 })
