@@ -17,7 +17,8 @@ if [ -z "${BUNDLE:-}" ]; then
 fi
 echo "governor: $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null || echo n/a)"
 echo "throttle before: $(vcgencmd get_throttled 2>/dev/null || echo n/a)"
-venv/bin/python profile_edge.py --bundle "$BUNDLE" --windows "$REPLAY" \
+# core 3: on a Pi every core is equal, and core 0 takes most interrupts
+venv/bin/python profile_edge.py --bundle "$BUNDLE" --windows "$REPLAY" --core "${PI_CORE:-3}" \
   --out profiles/rpi4.json --repeats "${REPEATS:-60}"
 echo "throttle after:  $(vcgencmd get_throttled 2>/dev/null || echo n/a)"
 echo "fetch on the laptop:  scp <user>@<pi-ip>:kai-edge/profiles/rpi4.json transfer/<ds>/artifacts/profiles/"

@@ -1,0 +1,161 @@
+{
+ "machine": {
+  "node": "fuyutsuki",
+  "cpu": "Raspberry Pi 4 Model B Rev 1.5",
+  "python": "3.12.16",
+  "pinned_core": 3
+ },
+ "bundle_id": "12f4c8d563b9",
+ "energy_source": "modelled",
+ "timing": {
+  "duty_cycle_period_ms": 64.0,
+  "repeats": 60,
+  "warmup": 5,
+  "governor": "performance",
+  "core_before": {
+   "core": 3,
+   "scaling_cur_freq_khz": 1800000,
+   "scaling_max_freq_khz": 1800000,
+   "cpuinfo_max_freq_khz": 1800000,
+   "turbo_enabled": false,
+   "cgroup_cpu_max": null,
+   "thermal_throttle": {
+    "core_throttle_count": null,
+    "package_throttle_count": null
+   }
+  },
+  "core_after": {
+   "core": 3,
+   "scaling_cur_freq_khz": 1800000,
+   "scaling_max_freq_khz": 1800000,
+   "cpuinfo_max_freq_khz": 1800000,
+   "turbo_enabled": false,
+   "cgroup_cpu_max": null,
+   "thermal_throttle": {
+    "core_throttle_count": null,
+    "package_throttle_count": null
+   }
+  }
+ },
+ "profiles": [
+  {
+   "rep_id": "r0_raw",
+   "size_mean_bytes": 512.0,
+   "size_q95_bytes": 512.0,
+   "t_enc_ms": 0.008204,
+   "t_enc_mad_ms": 0.00027749999999999997,
+   "t_enc_q95_ms": 0.012121149999999999,
+   "t_dec_ms": 0.0341515,
+   "t_head_ms": 0.1971345,
+   "load_exponent": 0.0
+  },
+  {
+   "rep_id": "r1_lossless",
+   "size_mean_bytes": 428.7565130260521,
+   "size_q95_bytes": 522.0,
+   "t_enc_ms": 0.10539899999999999,
+   "t_enc_mad_ms": 0.0029164999999999955,
+   "t_enc_q95_ms": 0.12600484999999997,
+   "t_dec_ms": 0.077382,
+   "t_head_ms": 0.18463849999999998,
+   "load_exponent": 0.0
+  },
+  {
+   "rep_id": "r2a_wavelet",
+   "size_mean_bytes": 139.20240480961922,
+   "size_q95_bytes": 294.0,
+   "t_enc_ms": 1.0313565,
+   "t_enc_mad_ms": 0.05234300000000003,
+   "t_enc_q95_ms": 1.3728799999999999,
+   "t_dec_ms": 0.12647,
+   "t_head_ms": 0.1747235,
+   "load_exponent": 0.0
+  },
+  {
+   "rep_id": "r2b_wavelet",
+   "size_mean_bytes": 65.99599198396794,
+   "size_q95_bytes": 139.0,
+   "t_enc_ms": 0.991264,
+   "t_enc_mad_ms": 0.017037499999999928,
+   "t_enc_q95_ms": 1.0577091,
+   "t_dec_ms": 0.124193,
+   "t_head_ms": 0.1829505,
+   "load_exponent": 0.0
+  },
+  {
+   "rep_id": "r3_spectral",
+   "size_mean_bytes": 128.0,
+   "size_q95_bytes": 128.0,
+   "t_enc_ms": 0.50791,
+   "t_enc_mad_ms": 0.013527499999999998,
+   "t_enc_q95_ms": 0.57709095,
+   "t_dec_ms": 0.0210855,
+   "t_head_ms": 0.219949,
+   "load_exponent": 0.0
+  },
+  {
+   "rep_id": "r4_summary",
+   "size_mean_bytes": 24.0,
+   "size_q95_bytes": 24.0,
+   "t_enc_ms": 0.2965015,
+   "t_enc_mad_ms": 0.004481499999999999,
+   "t_enc_q95_ms": 0.34635920000000003,
+   "t_dec_ms": 0.021508,
+   "t_head_ms": 0.2353325,
+   "load_exponent": 0.0
+  },
+  {
+   "rep_id": "r5_ae",
+   "size_mean_bytes": 32.0,
+   "size_q95_bytes": 32.0,
+   "t_enc_ms": 0.3422615,
+   "t_enc_mad_ms": 0.01050899999999999,
+   "t_enc_q95_ms": 0.39843589999999984,
+   "t_dec_ms": 0.028591,
+   "t_head_ms": 0.25179300000000004,
+   "load_exponent": 0.0
+  },
+  {
+   "rep_id": "r6_bottleneck",
+   "size_mean_bytes": 16.0,
+   "size_q95_bytes": 16.0,
+   "t_enc_ms": 0.332465,
+   "t_enc_mad_ms": 0.012574500000000016,
+   "t_enc_q95_ms": 0.4384602999999999,
+   "t_dec_ms": 0.026681999999999997,
+   "t_head_ms": 0.040971999999999995,
+   "load_exponent": 0.0
+  },
+  {
+   "rep_id": "r7_vq",
+   "size_mean_bytes": 1.0,
+   "size_q95_bytes": 1.0,
+   "t_enc_ms": 0.33826100000000003,
+   "t_enc_mad_ms": 0.01613899999999996,
+   "t_enc_q95_ms": 0.42652105,
+   "t_dec_ms": 0.033682000000000004,
+   "t_head_ms": 0.1577265,
+   "load_exponent": 0.0
+  }
+ ],
+ "overheads": {
+  "t_probe_ms": 0.294538,
+  "t_pred_ms": 0.1213615,
+  "t_sel_ms": 0.14385199999999998,
+  "load_exponent": 0.0,
+  "t_io_ms": 5.708015499799905,
+  "io_load_exponent": 0.22078514987633416
+ },
+ "peak_rss_bytes": {
+  "f_raw": 30941184,
+  "baseline": 31195136,
+  "this_process": 90968064
+ },
+ "copied_from_bundle": [
+  "size_*",
+  "t_dec_ms",
+  "t_head_ms",
+  "load_exponent",
+  "t_io_ms"
+ ]
+}
