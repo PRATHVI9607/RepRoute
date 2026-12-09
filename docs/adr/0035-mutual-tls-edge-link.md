@@ -19,14 +19,18 @@ frames into a cloud, or answer an edge with forged replies.
 3. **Transport only.** `kai.link.tls` (stdlib `ssl`) builds the contexts; `asyncio.start_server` and
    `open_connection` take them. Frames, `contracts/` and the cloud logic do not change. TLS is on
    only when `--tls-dir` is given (`kai cloud`, `kai edge`) or `~/kai-edge/tls/device.crt` exists
-   (Pi scripts); otherwise plain TCP, as before.
+   (Pi scripts); otherwise plain TCP, as before. Without TLS the cloud refuses to listen off
+   loopback unless `--allow-plain` is given (`PLAIN=1` for the service), and an edge given a
+   `--tls-dir` without its device files stops instead of falling back to plain TCP.
 4. **File convention** in a TLS dir: `ca.crt`, `cloud.crt`/`cloud.key` (cloud), `device.crt`/
    `device.key` (edge). `export_bundle.sh` copies the chosen device cert as `device.*`.
 5. **Name check, not IP check.** The cloud is reached by LAN IP, which no certificate names, so the edge connects with `server_hostname="cloud"` and the cloud certificate must carry `DNS:cloud`. Leaf certificates carry an extended key usage: `serverAuth` for the cloud, `clientAuth` for devices. Without both, any device certificate from the same CA could pose as the cloud (review finding, 2026-12-09; `test_device_cert_cannot_pose_as_the_cloud`, `test_cloud_cert_with_another_name_is_rejected`).
 6. **Fail fast.** TLS 1.3 shows a refused client certificate only on the first read, so
    `connect_with_backoff` does one PING round trip after the handshake. A handshake or
    certificate failure raises `EdgeLinkError("TLS handshake with cloud failed: ...")` at once and is
-   not retried; unreachable-host errors still back off as before.
+   not retried; unreachable-host errors, resets (a cloud restarting) and a PING that gets no
+   reply within `timeout_s` (10 s) back off as before. The cloud sets TCP keepalive (30 s idle,
+   3 probes 10 s apart), so a peer that vanished frees its connection.
 
 ## Consequences
 

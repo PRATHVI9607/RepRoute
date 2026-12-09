@@ -203,13 +203,14 @@ def cloud(
     port: int = 7400,
     tls_dir: Path | None = None,
     telemetry_out: Path | None = None,
+    allow_plain: bool = False,
 ) -> None:
     """Run the cloud server for one bundle (mutual TLS when --tls-dir is given)."""
     from kai.cloud.server import serve
     from kai.link.tls import load_dir, server_context
 
     ctx = server_context(*load_dir(tls_dir, "cloud")) if tls_dir else None
-    asyncio.run(serve(bundle_dir, host, port, telemetry_out=telemetry_out, ssl_context=ctx))
+    asyncio.run(serve(bundle_dir, host, port, telemetry_out, ctx, allow_plain))
 
 
 @app.command()

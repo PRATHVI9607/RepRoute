@@ -52,7 +52,7 @@ demo:             ## dashboard: API :8000 + UI :5173; the SHHS replay service :8
 
 PI ?= hikigaya@fuyutsuki.local
 DS ?= har
-pi-up:            ## install + start the cloud user service for DS (BUNDLE_ID, PORT, TLS_DIR optional), then start kai-edge on the Pi
+pi-up:            ## install + start the cloud user service for DS (TLS_DIR=… or PLAIN=1; BUNDLE_ID, PORT optional), then start kai-edge on the Pi
 	DS=$(DS) deploy/install-cloud-service.sh
 	systemctl --user start kai-cloud
 	ssh $(PI) 'sudo systemctl start kai-edge'

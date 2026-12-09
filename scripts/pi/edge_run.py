@@ -37,10 +37,13 @@ def _vcgencmd(*args: str) -> str:
 
 
 def _tls(args: argparse.Namespace) -> ssl.SSLContext | None:
-    """Mutual TLS when the TLS dir holds the device files, else plain TCP."""
+    """Mutual TLS with --tls-dir (its device files must exist), plain TCP without it."""
     d = args.tls_dir
-    if d is None or not (d / "device.crt").is_file():
+    if d is None:
         return None
+    missing = [f for f in ("device.crt", "device.key", "ca.crt") if not (d / f).is_file()]
+    if missing:
+        raise SystemExit(f"--tls-dir {d} lacks {', '.join(missing)}: not falling back to plain TCP")
     return client_context(*load_dir(d, "device"))
 
 

@@ -14,6 +14,8 @@ TAIL_BYTES = 2_000_000
 STREAMING_S = 15.0
 RECENT = 200
 HEALTH_POINTS = 300
+FRAME_OVERHEAD_BYTES = 28  # kai.contracts.frame.OVERHEAD_BYTES; the backend does not import kai
+MAX_LINE_BYTES = 65_536
 
 
 def telemetry_path() -> Path:
@@ -38,7 +40,7 @@ def _tail_lines(path: Path, keep_head: bool = False) -> tuple[list[str], float] 
             head = b""
             if stat.st_size > TAIL_BYTES:
                 if keep_head:
-                    head = handle.readline()
+                    head = handle.readline(MAX_LINE_BYTES)
                 handle.seek(stat.st_size - TAIL_BYTES)
                 blob = handle.read()
                 blob = blob[blob.find(b"\n") + 1:]  # drop the cut line
@@ -137,10 +139,13 @@ def snapshot(window_s: float = 300.0, now: float | None = None) -> dict[str, Any
     rate = bytes_s = None
     if stamps and timed:
         span = max(1.0, min(window_s, now - min(r["t_unix"] for r in timed)))
-        rate = len(timed) / span * 60
-        bytes_s = sum(r["payload_bytes"] or 0 for r in timed) / span
+        # an audited window sends two frames (raw + rep): count windows once
+        rate = len({(r["peer"], r["window_id"]) for r in timed}) / span * 60
+        bytes_s = sum((r["payload_bytes"] or 0) + FRAME_OVERHEAD_BYTES for r in timed) / span
     base["stats"] = {
-        "n": len(win), "windows_per_min": rate, "payload_bytes_per_s": bytes_s,
+        "n": len(win), "n_windows": len({(r["peer"], r["window_id"]) for r in win}),
+        "windows_per_min": rate, "wire_bytes_per_s": bytes_s,
+        # denominator: frames (audit frames included), not windows
         "rep_share": {k: v / len(win) for k, v in rep_n.items()} if win else {},
         "cloud_ms_median": _quantile(cloud, 0.5), "cloud_ms_p95": _quantile(cloud, 0.95),
     }

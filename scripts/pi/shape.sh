@@ -66,7 +66,9 @@ from summarise_telemetry import MD_HEADER; print(MD_HEADER)"
 for sc in 64kbit 256kbit 1mbit 4mbit bursty; do
   echo "== $sc"
   rate="$sc"; [ "$sc" = bursty ] && rate=netem
-  rsh "sudo systemd-run --quiet --unit=kai-shape-guard --on-active=$guard_s sh -c 'tc qdisc del dev $IFACE root; true'" || true
+  rsh "sudo systemctl stop kai-shape-guard.timer 2>/dev/null; sudo systemd-run --quiet --unit=kai-shape-guard --on-active=$guard_s sh -c 'tc qdisc del dev $IFACE root; true'" || true
+  rsh 'systemctl is-active kai-shape-guard.timer >/dev/null' \
+    || { echo "Pi-side undo timer not active: not shaping" >&2; exit 1; }
   shape "$rate"
   tlsenv=""; [ -n "${TLS_DIR:-}" ] && tlsenv="TLS_DIR=$TLS_DIR "
   rc=0

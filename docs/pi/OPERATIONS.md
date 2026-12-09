@@ -7,7 +7,7 @@ Every script passes `TLS_DIR` through when it is set (mutual TLS) and works with
 ## Cloud as a user service (laptop)
 
 ```bash
-DS=har BUNDLE_ID=12f4c8d563b9 [PORT=7400] [TLS_DIR=/abs/certs] deploy/install-cloud-service.sh
+DS=har BUNDLE_ID=12f4c8d563b9 [PORT=7400] TLS_DIR=/abs/certs deploy/install-cloud-service.sh  # or PLAIN=1
 systemctl --user start kai-cloud        # journalctl --user -u kai-cloud -f
 loginctl enable-linger "$USER"          # optional: keep it running after logout
 ```

@@ -696,13 +696,16 @@ def _validate_run_inputs(
 
 
 async def _tls_connect(
-    host: str, port: int, ctx: ssl_mod.SSLContext
+    host: str, port: int, ctx: ssl_mod.SSLContext, timeout_s: float
 ) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
-    reader, writer = await asyncio.open_connection(host, port, ssl=ctx, server_hostname=CLOUD_NAME)
+    reader, writer = await asyncio.wait_for(
+        asyncio.open_connection(host, port, ssl=ctx, server_hostname=CLOUD_NAME), timeout_s
+    )
     try:
         writer.write(fr.pack(fr.Frame(PING_CODE, b"\0\0\0\0", 0, 0, b"")))
         await writer.drain()
-        await read_reply(reader)
+        # a link that drops right after the handshake must not hang the edge: TimeoutError retries
+        await asyncio.wait_for(read_reply(reader), timeout_s)
     except BaseException:
         writer.close()
         raise
@@ -716,6 +719,7 @@ async def connect_with_backoff(
     base_s: float = 0.5,
     cap_s: float = 8.0,
     ssl: ssl_mod.SSLContext | None = None,
+    timeout_s: float = 10.0,
 ) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
     """Open the cloud connection, waiting base·2^k s (capped at `cap_s`) between attempts.
 
@@ -729,12 +733,10 @@ async def connect_with_backoff(
         try:
             if ssl is None:
                 return await asyncio.open_connection(host, port)
-            return await _tls_connect(host, port, ssl)
-        except (ssl_mod.SSLError, EOFError, asyncio.IncompleteReadError) as err:
+            return await _tls_connect(host, port, ssl, timeout_s)
+        except (ssl_mod.SSLError, EOFError, asyncio.IncompleteReadError, fr.FrameError) as err:
             raise EdgeLinkError(f"TLS handshake with cloud failed: {err}") from err
-        except OSError as err:
-            if ssl is not None and isinstance(err, ConnectionResetError | BrokenPipeError):
-                raise EdgeLinkError(f"TLS handshake with cloud failed: {err!r}") from err
+        except OSError as err:  # incl. resets (cloud restarting) and timeouts: retried
             last = err
             if attempt + 1 < max_attempts:
                 wait_s = min(cap_s, base_s * 2.0**attempt)

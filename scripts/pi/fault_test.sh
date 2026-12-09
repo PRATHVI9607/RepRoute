@@ -49,7 +49,7 @@ wait_ssh() {  # $1 = up|down, $2 = limit s
 }
 
 cloud_up() {
-  systemctl --user cat kai-cloud >/dev/null 2>&1 || DS="$DS" TLS_DIR="${TLS_DIR:-}" deploy/install-cloud-service.sh
+  systemctl --user cat kai-cloud >/dev/null 2>&1 || DS="$DS" TLS_DIR="${TLS_DIR:-}" PLAIN="${PLAIN:-0}" deploy/install-cloud-service.sh
   systemctl --user start kai-cloud
 }
 start_stream() {  # fresh edge run, wait for decisions to arrive

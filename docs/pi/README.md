@@ -48,8 +48,11 @@ Laptop (HAR shown; `sleepedf` works the same, but its window is 30 s, so use `PE
 ```bash
 scripts/pi/export_bundle.sh har <user>@<pi-ip>    # bundle + 100 replay windows + edge.env
 KAI_WORK=transfer/har CUDA_VISIBLE_DEVICES= uv run --no-sync kai cloud \
-  transfer/har/artifacts/bundles/<bundle-id> --host 0.0.0.0 --port 7400
+  transfer/har/artifacts/bundles/<bundle-id> --host 0.0.0.0 --port 7400 --allow-plain
 ```
+
+Without TLS the cloud refuses to listen off loopback unless `--allow-plain` is given: anyone on
+the network could then send it frames. Use it on a network you trust, or encrypt the link (below).
 
 The export prints the exact cloud command. If the laptop firewall is on, allow the port:
 `sudo ufw allow 7400/tcp` (or firewalld: `sudo firewall-cmd --add-port=7400/tcp`).

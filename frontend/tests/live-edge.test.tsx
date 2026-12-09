@@ -11,7 +11,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
 const data: LiveData = {
   window_s: 300, status: 'streaming', last_seen_s: 2, peers: { 'pi:1': 3 },
-  stats: { n: 3, windows_per_min: 42.5, payload_bytes_per_s: 120, rep_share: { r2b_wavelet: 2 / 3, edge_decision: 1 / 3 }, cloud_ms_median: 6.5, cloud_ms_p95: 9 },
+  stats: { n: 3, n_windows: 3, windows_per_min: 42.5, wire_bytes_per_s: 120, rep_share: { r2b_wavelet: 2 / 3, edge_decision: 1 / 3 }, cloud_ms_median: 6.5, cloud_ms_p95: 9 },
   recent: [1, 2, 3].map(i => ({ window_id: i, rep_id: i === 3 ? 'edge_decision' : 'r2b_wavelet', payload_bytes: i === 3 ? 0 : 240, cloud_ms: 5 + i, t_unix: 1700000000 + i, peer: 'pi:1' })),
   health: { latest: { temp_c: 61.2, throttled: 0, mem_avail_mb: 700, edge_rss_mb: 40, load1: 0.5 }, series: [{ t_unix: 1, temp_c: 60 }, { t_unix: 2, temp_c: 61 }] },
 }

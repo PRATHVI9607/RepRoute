@@ -74,3 +74,15 @@ def test_large_file_tail_only(paths: tuple[Path, Path]) -> None:
     body = client.get("/api/live").json()
     assert len(body["recent"]) == 200 and body["recent"][-1]["window_id"] == n - 1
     assert body["stats"]["n"] < n  # head was never read
+
+
+def test_audited_window_counts_once_and_wire_bytes_add_overhead(paths: tuple[Path, Path]) -> None:
+    now = time.time()
+    lines = [rec(i, now - 10 + i) for i in range(10)] + [rec(3, now - 6.5, rep="r0_raw")]  # audit of window 3
+    paths[0].write_text("\n".join(lines) + "\n")
+    stats = client.get("/api/live?window_s=60").json()["stats"]
+    assert stats["n"] == 11 and stats["n_windows"] == 10
+    assert stats["rep_share"]["r0_raw"] == pytest.approx(1 / 11)  # share of frames
+    span = 10.0  # first record is 10 s old
+    assert stats["windows_per_min"] == pytest.approx(10 / span * 60, rel=0.05)
+    assert stats["wire_bytes_per_s"] == pytest.approx(11 * (100 + live.FRAME_OVERHEAD_BYTES) / span, rel=0.05)

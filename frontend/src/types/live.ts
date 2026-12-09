@@ -6,7 +6,7 @@ export interface LiveData {
   last_seen_s: number | null
   peers: Record<string, number>
   stats: null | {
-    n: number; windows_per_min: number | null; payload_bytes_per_s: number | null
+    n: number; n_windows: number; windows_per_min: number | null; wire_bytes_per_s: number | null
     rep_share: Record<string, number>; cloud_ms_median: number | null; cloud_ms_p95: number | null
   }
   recent: LiveRecord[]

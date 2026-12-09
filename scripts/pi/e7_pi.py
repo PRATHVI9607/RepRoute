@@ -68,6 +68,8 @@ def main() -> int:  # noqa: PLR0915 - one linear run, kept in order
     bid = bundle.manifest.bundle_id
     print(f"bundle {bid} (edge times from {os.environ['KAI_PROFILE']}), {len(pick)} windows")
 
+    if sh("ssh", args.pi, "systemctl is-active kai-edge || true").strip() == "active":
+        sys.exit("kai-edge runs on the Pi: stop it (make pi-down), it would share CPU and Wi-Fi")
     with tempfile.TemporaryDirectory() as tmp:
         npz = Path(tmp) / "e7.npz"
         np.savez(npz, x=ws.x[pick], window_id=ws.window_id[pick])
@@ -84,6 +86,8 @@ def main() -> int:  # noqa: PLR0915 - one linear run, kept in order
     rows, rows_rtt0, rtts = [], [], []
     try:
         time.sleep(8)  # head zoo load
+        if cloud.poll() is not None:  # e.g. the port is held by kai-cloud with another bundle
+            sys.exit(f"cloud exited with {cloud.returncode}; is port {args.port} free?")
         for bps in RATES_BPS:
             tel = f"logs/e7-{int(bps)}.msgpack"
             out = sh(

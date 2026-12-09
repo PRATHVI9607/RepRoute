@@ -189,3 +189,34 @@ def test_cloud_cert_with_another_name_is_rejected(tmp_path) -> None:
             await connect_with_backoff("127.0.0.1", port, 3, base_s=0.1, ssl=cctx)
 
     _server_with(d, "cloud2", body)
+
+
+def test_silent_cloud_after_handshake_times_out_and_retries(pki) -> None:
+    """Wi-Fi drop right after the handshake: the PING times out and is retried, not hung on."""
+    good, _ = pki
+
+    async def silent(reader, writer):
+        await asyncio.sleep(30)
+
+    async def main():
+        ctx = server_context(*load_dir(good, "cloud"))
+        srv = await asyncio.start_server(silent, "127.0.0.1", 0, ssl=ctx)
+        port = srv.sockets[0].getsockname()[1]
+        try:
+            with pytest.raises(EdgeLinkError, match="after 2 attempts"):
+                await connect_with_backoff("127.0.0.1", port, 2, base_s=0.01,
+                                           ssl=client_context(*load_dir(good, "device")),
+                                           timeout_s=0.3)  # fmt: skip
+        finally:
+            srv.close()
+
+    t0 = time.monotonic()
+    asyncio.run(main())
+    assert time.monotonic() - t0 < 3
+
+
+def test_cloud_refuses_plain_tcp_off_loopback(tmp_path) -> None:
+    from kai.cloud.server import serve
+
+    with pytest.raises(ValueError, match=r"refusing plain TCP on 0\.0\.0\.0"):
+        asyncio.run(serve(tmp_path, "0.0.0.0", 0))

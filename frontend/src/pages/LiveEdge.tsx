@@ -34,14 +34,14 @@ function LiveBody({ d }: { d: LiveData }) {
     </div>
     <div className="live-kpis">
       <Tile label="Windows per minute" value={f(d.stats?.windows_per_min)} />
-      <Tile label="Payload bytes per second" value={f(d.stats?.payload_bytes_per_s, 0)} />
+      <Tile label="Wire bytes per second" value={f(d.stats?.wire_bytes_per_s, 0)} note="payload + 28 B frame overhead" />
       <Tile label="Median cloud time (ms)" value={f(d.stats?.cloud_ms_median)} note={`p95 ${f(d.stats?.cloud_ms_p95)} ms`} />
       <Tile label="Peers" value={String(peers.length)} note={peers.map(([p, n]) => `${p}: ${n}`).join('; ') || 'none'} />
     </div>
     <section className="panel" aria-labelledby="live-bytes">
-      <h2 id="live-bytes">Payload bytes per window (last {chart.length})</h2>
+      <h2 id="live-bytes">Payload bytes per frame (last {chart.length})</h2>
       {chart.length ? <>
-        <div className="live-chart" role="img" aria-label={`Bar chart of payload bytes for the last ${chart.length} windows, coloured by representation`}>
+        <div className="live-chart" role="img" aria-label={`Bar chart of payload bytes for the last ${chart.length} frames, coloured by representation`}>
           <ResponsiveContainer width="100%" height="100%"><BarChart data={chart} margin={{ left: 0, right: 8, top: 4 }}>
             <CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="id" tick={{ fontSize: 11 }} /><YAxis width={44} tick={{ fontSize: 11 }} /><Tooltip />
             {reps.map(rep => <Bar key={rep} dataKey={rep} name={rep} stackId="a" fill={colour(rep)} isAnimationActive={false} />)}
@@ -51,7 +51,7 @@ function LiveBody({ d }: { d: LiveData }) {
       </> : <p>No windows yet.</p>}
     </section>
     <section className="panel" aria-labelledby="live-share">
-      <h2 id="live-share">Representation share (last {d.window_s} s)</h2>
+      <h2 id="live-share">Share of frames by representation (last {d.window_s} s, audit frames included)</h2>
       {reps.length ? <ul className="live-share">{reps.map(rep => { const p = (d.stats?.rep_share[rep] ?? 0) * 100
         return <li key={rep}><span>{rep}</span><div className="live-bar" aria-hidden="true"><div style={{ width: `${p}%`, background: colour(rep) }} /></div><b>{p.toFixed(0)} %</b></li> })}</ul> : <p>No windows in this period.</p>}
     </section>

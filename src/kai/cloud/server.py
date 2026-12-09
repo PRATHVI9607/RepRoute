@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import ipaddress
 import json
 import logging
+import socket
 import ssl
 import time
 from collections.abc import Callable
@@ -129,6 +131,7 @@ class CloudServer:
         if peer is None:
             addr = writer.get_extra_info("peername")
             peer = f"{addr[0]}:{addr[1]}" if addr else "unknown"
+        _keepalive(writer)
         try:
             while True:
                 frame = await read_frame(reader)
@@ -138,8 +141,8 @@ class CloudServer:
                 self._emit(
                     event, len(frame.payload), peer
                 )  # after the reply: telemetry I/O must not delay the ack
-        except (asyncio.IncompleteReadError, ConnectionResetError, ssl.SSLError):
-            pass  # client closed the connection, or the TLS stream broke
+        except (asyncio.IncompleteReadError, OSError):
+            pass  # client closed, the TLS stream broke, or keepalive found the peer gone
         except fr.FrameError:
             # a corrupt stream cannot be resynchronised: drop the connection
             logger.warning("dropping connection on a corrupt frame", exc_info=True)
@@ -149,13 +152,40 @@ class CloudServer:
                 await writer.wait_closed()
 
 
+def _keepalive(writer: asyncio.StreamWriter, idle_s: int = 30, interval_s: int = 10) -> None:
+    """TCP keepalive: a peer that vanished (Wi-Fi drop) frees its task in ~idle + 3 intervals."""
+    sock = writer.get_extra_info("socket")
+    if sock is None:
+        return
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+    opts = (("TCP_KEEPIDLE", idle_s), ("TCP_KEEPINTVL", interval_s), ("TCP_KEEPCNT", 3))
+    for name, value in opts:
+        if hasattr(socket, name):  # Linux; other platforms keep the OS defaults
+            sock.setsockopt(socket.IPPROTO_TCP, getattr(socket, name), value)
+
+
+def _is_loopback(host: str) -> bool:
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
 async def serve(
     bundle_dir: Path,
     host: str,
     port: int,
     telemetry_out: Path | None = None,
     ssl_context: ssl.SSLContext | None = None,
+    allow_plain: bool = False,
 ) -> None:
+    if ssl_context is None and not allow_plain and not _is_loopback(host):
+        raise ValueError(
+            f"refusing plain TCP on {host}: any host on the network could send frames. "
+            "Pass --tls-dir, bind 127.0.0.1, or --allow-plain on a network you trust."
+        )
     load_bundle(bundle_dir)  # refuse to serve a bundle whose files no longer match its manifest
     sink = None
     on_record = None
@@ -198,10 +228,11 @@ def main(
     port: int = 7400,
     telemetry_out: Path | None = None,
     tls_dir: Path | None = None,
+    allow_plain: bool = False,
 ) -> None:
     """Run the cloud server for one calibration bundle (mutual TLS when `tls_dir` is given)."""
     ctx = server_context(*load_dir(tls_dir, "cloud")) if tls_dir else None
-    asyncio.run(serve(bundle, host, port, telemetry_out=telemetry_out, ssl_context=ctx))
+    asyncio.run(serve(bundle, host, port, telemetry_out, ctx, allow_plain))
 
 
 if __name__ == "__main__":

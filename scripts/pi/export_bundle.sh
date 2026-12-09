@@ -29,7 +29,7 @@ ip="${LAPTOP_IP:-$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p
 port="${PORT:-7400}"
 pki="${KAI_PKI:-$HOME/.config/kai/pki}"
 dev="${DEVICE:-device}"
-tlsarg=""
+tlsarg=" --allow-plain"  # no certs: plain TCP, trusted network only
 [ -f "$pki/cloud.crt" ] && [ -f "$pki/$dev.crt" ] && tlsarg=" --tls-dir $pki"
 cat > "$stage/edge.env" <<ENV
 CLOUD_HOST=$ip
