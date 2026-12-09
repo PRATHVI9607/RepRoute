@@ -26,9 +26,9 @@ Per-fold change over f_raw:
 | sleepedf | -0.008 to +0.006, 3/5 up | +0.037 to +0.057, 5/5 up | +0.045 to +0.071, 5/5 up | +0.044 to +0.070, 5/5 up | +0.062 to +0.089, 5/5 up |
 | uored | -0.103 to +0.139, 2/5 up | -0.216 to +0.271, 3/5 up | -0.131 to +0.265, 3/5 up | -0.290 to +0.269, 3/5 up | -0.174 to +0.269, 3/5 up |
 
-## Pretrained ECG encoder (exploratory)
+## Pretrained ECG / EEG encoders (exploratory)
 
-ECGFounder 1-lead (MIT; pretrained on HEEDB 12-lead hospital ECGs, not these datasets). Variant a: frozen embeddings + logistic regression on train + ptrain (more data than f_raw's train), C by unit-grouped inner CV. Variant b: last block fine-tuned on train.
+ECGFounder 1-lead (MIT; pretrained on HEEDB 12-lead hospital ECGs, not these datasets). Variant a: frozen embeddings + logistic regression on train + ptrain (more data than f_raw's train), C by unit-grouped inner CV. Variant b: last block fine-tuned on train. `eeg_fm.json`: CBraMod (code MIT, weights Apache-2.0; pretrained on TUEG EEG) frozen embeddings + logistic regression on train (Sleep-EDF only); its context-head results are in the file.
 
 | dataset | file | variant | folds | f_raw | encoder | per-fold change | C chosen |
 |---|---|---|---|---|---|---|---|
@@ -38,3 +38,4 @@ ECGFounder 1-lead (MIT; pretrained on HEEDB 12-lead hospital ECGs, not these dat
 | ptbxl | ecg_fm_b.json | b (train) | 5 | 0.673 (0.665–0.679) | 0.692 (0.674–0.705) | +0.002 to +0.032, 5/5 up | — |
 | ptbxl | ecg_fm_train.json | a (train) | 5 | 0.673 (0.665–0.679) | 0.709 (0.687–0.721) | +0.022 to +0.047, 5/5 up | 0.0001 |
 | ptbxl | ecg_fm_wide.json | a (train+ptrain) | 5 | 0.673 (0.665–0.679) | 0.713 (0.697–0.725) | +0.032 to +0.051, 5/5 up | 0.0001 |
+| sleepedf | eeg_fm.json | a (train) | 5 | 0.671 (0.654–0.695) | 0.629 (0.606–0.656) | -0.049 to -0.025, 0/5 up | 1, 10 |

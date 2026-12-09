@@ -411,7 +411,16 @@ $-0.005$ to $+0.030$ (two-sided). None reaches the 0.79--0.82 reported for dedic
 no offsets) raises HAR from 0.783 to 0.897, SHHS from 0.656 to 0.707 and Icentia from 0.650 to
 0.670, in every fold. It leaves PTB-XL at 0.670 (0.673 without it), lowers HUST from 0.636 to
 0.606, and is mixed on Paderborn (6 of 15 folds up) and UORED (3 of 5): where a whole unit is
-misclassified, its neighbouring windows carry no new evidence. The offsets lower Paderborn to 0.507.\fi{} These are gains over a per-window model, not certified
+misclassified, its neighbouring windows carry no new evidence. The offsets lower Paderborn to 0.507.
+% src: docs/research/context-head.md (section "Pretrained ECG / EEG encoders"), transfer/icentia/experiments/ecg_context.json
+We also replaced $\fraw$ by a frozen pretrained encoder plus a logistic regression fitted on the
+training units, with its regularisation chosen by a unit-grouped inner CV. With ECGFounder
+(1-lead, pretrained on hospital 12-lead ECGs), Icentia rises from 0.650 to 0.869 (0.847--0.878)
+and PTB-XL from 0.673 to 0.709 (0.687--0.721), in every fold. Fine-tuning its last block on
+PTB-XL gives 0.692. On Icentia the neighbour head adds nothing over the encoder (0.870 causal,
+0.868 two-sided). With CBraMod (an EEG foundation model) on Sleep-EDF, the frozen encoder lowers
+macro-F1 to 0.629 (0.606--0.656), in every fold; with the neighbour head and offsets it reaches 0.685 (two-sided), below
+the head on $\fraw$ (0.744).\fi{} These are gains over a per-window model, not certified
 results.
 
 \subsection{Summary of verdicts}

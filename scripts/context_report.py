@@ -61,25 +61,36 @@ def gain(rows: list[dict], get) -> str:
     return f"{d.min():+.3f} to {d.max():+.3f}, {int((d > 0).sum())}/{len(d)} up"
 
 
+def fm_files() -> list[Path]:
+    return sorted(ROOT.glob("transfer/*/experiments/ecg_fm*.json")) + sorted(
+        ROOT.glob("transfer/*/experiments/eeg_fm*.json")
+    )
+
+
 def fm_table() -> list[str]:
     """Frozen/fine-tuned ECGFounder runs (scripts/ecg_fm.py), every stored file, losses included."""
     lines = [
-        "## Pretrained ECG encoder (exploratory)",
+        "## Pretrained ECG / EEG encoders (exploratory)",
         "",
         "ECGFounder 1-lead (MIT; pretrained on HEEDB 12-lead hospital ECGs, not these datasets). "
         "Variant a: frozen embeddings + logistic regression on train + ptrain (more data than "
-        "f_raw's train), C by unit-grouped inner CV. Variant b: last block fine-tuned on train.",
+        "f_raw's train), C by unit-grouped inner CV. Variant b: last block fine-tuned on train. "
+        "`eeg_fm.json`: CBraMod (code MIT, weights Apache-2.0; pretrained on TUEG EEG) frozen "
+        "embeddings + logistic regression on train (Sleep-EDF only); its context-head results "
+        "are in the file.",
         "",
         "| dataset | file | variant | folds | f_raw | encoder | per-fold change | C chosen |",
         "|---|---|---|---|---|---|---|---|",
     ]
-    for p in sorted(ROOT.glob("transfer/*/experiments/ecg_fm*.json")):
+    for p in fm_files():
         rows = json.loads(p.read_text())["folds"]
+        variant = rows[0].get("variant", "a")
+        default_fit = "train" if variant == "b" or p.name.startswith("eeg") else "train+ptrain"
         d = np.array([r["test_macro_f1"] - r["f_raw_test_macro_f1"] for r in rows])
         cs = sorted({f"{r['c']:g}" for r in rows if "c" in r}) or ["—"]
         lines.append(
-            f"| {p.parents[1].name} | {p.name} | {rows[0]['variant']}"
-            f" ({rows[0].get('fit', 'train' if rows[0]['variant'] == 'b' else 'train+ptrain')})"
+            f"| {p.parents[1].name} | {p.name} | {variant}"
+            f" ({rows[0].get('fit', default_fit)})"
             f" | {len(rows)} | "
             + cell(rows, lambda r: r["f_raw_test_macro_f1"])
             + " | "
@@ -97,14 +108,16 @@ def stat(v: np.ndarray) -> dict[str, float]:
 
 def encoder_runs() -> list[dict]:
     out = []
-    for p in sorted(ROOT.glob("transfer/*/experiments/ecg_fm*.json")):
+    for p in fm_files():
         rows = json.loads(p.read_text())["folds"]
         f0 = np.array([r["f_raw_test_macro_f1"] for r in rows])
         f1 = np.array([r["test_macro_f1"] for r in rows])
         out.append(
             {
                 "dataset": p.parents[1].name,
-                "name": f"ECGFounder {p.stem.removeprefix('ecg_fm') or 'default'} "
+                "name": f"CBraMod frozen {p.stem.removeprefix('eeg_fm') or 'default'}"
+                if p.name.startswith("eeg")
+                else f"ECGFounder {p.stem.removeprefix('ecg_fm') or 'default'} "
                 f"(variant {rows[0]['variant']})",
                 "source": str(p.relative_to(ROOT)),
                 "folds": len(rows),

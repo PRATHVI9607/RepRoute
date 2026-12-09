@@ -499,6 +499,15 @@
      "max": 0.7634449161325063,
      "delta_mean": 0.07304243768494334,
      "folds_up": 5
+    },
+    {
+     "name": "CBraMod frozen default",
+     "kind": "pretrained encoder",
+     "mean": 0.6291644911154318,
+     "min": 0.6056628701762433,
+     "max": 0.6555994943968353,
+     "delta_mean": -0.04169249180612185,
+     "folds_up": 0
     }
    ],
    "best": {
