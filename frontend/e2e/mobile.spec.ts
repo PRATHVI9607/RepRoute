@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test'
 import { watchErrors } from './helpers'
 
+test('live page has no horizontal overflow on a phone', async ({ page }) => {
+  await page.goto('/live')
+  await expect(page.locator('h1').first()).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1)
+})
+
 test('demo is usable on a phone viewport', async ({ page }) => {
   const errors = watchErrors(page)
   await page.goto('/')

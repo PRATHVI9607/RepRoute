@@ -7,6 +7,8 @@ Wants=network-online.target
 Type=simple
 User=@USER@
 WorkingDirectory=@DIR@
+# mutual TLS is used when @DIR@/tls/device.crt exists (copied by export_bundle.sh)
+Environment=TLS_DIR=@DIR@/tls
 ExecStart=@DIR@/run_edge.sh
 # a failed run (link lost, bundle mismatch) is retried; the runtime itself backs off while connecting
 Restart=on-failure

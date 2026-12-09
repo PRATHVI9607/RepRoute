@@ -1,0 +1,18 @@
+# Kai cloud (laptop) as a systemd USER unit. Template: render with deploy/install-cloud-service.sh,
+# which fills @REPO@ @UV@ @WORK@ @BUNDLE@ @TLS@ and writes ~/.config/systemd/user/kai-cloud.service.
+[Unit]
+Description=Kai cloud server (@BUNDLE@)
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=@REPO@
+Environment=KAI_WORK=@WORK@
+Environment=CUDA_VISIBLE_DEVICES=
+ExecStart=@UV@ run --no-sync python -m kai.cloud.server @WORK@/artifacts/bundles/@BUNDLE@ --host 0.0.0.0 --port @PORT@ --telemetry-out @WORK@/experiments/live/cloud-telemetry.jsonl@TLS@
+Restart=on-failure
+RestartSec=5
+Nice=10
+
+[Install]
+WantedBy=default.target

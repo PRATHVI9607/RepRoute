@@ -11,6 +11,7 @@ import asyncio
 import hashlib
 import logging
 import shutil
+import ssl
 import subprocess
 import sys
 import time
@@ -22,6 +23,7 @@ from kai.contracts import frame as fr
 from kai.edge.bundle import BundleError, load_bundle
 from kai.edge.runtime import EdgeConfig, EdgeLinkError, connect_with_backoff, run_edge
 from kai.link.framing import PING_CODE, read_reply
+from kai.link.tls import client_context, load_dir
 
 # NSRR terms: SHHS windows and ids never leave the machine that holds the licence
 ALLOWED_DATASETS = ("har", "sleepedf")
@@ -34,8 +36,16 @@ def _vcgencmd(*args: str) -> str:
     return subprocess.run([exe, *args], capture_output=True, text=True, check=False).stdout.strip()
 
 
-async def _ping(host: str, port: int, attempts: int) -> float:
-    reader, writer = await connect_with_backoff(host, port, attempts)
+def _tls(args: argparse.Namespace) -> ssl.SSLContext | None:
+    """Mutual TLS when the TLS dir holds the device files, else plain TCP."""
+    d = args.tls_dir
+    if d is None or not (d / "device.crt").is_file():
+        return None
+    return client_context(*load_dir(d, "device"))
+
+
+async def _ping(host: str, port: int, attempts: int, ctx: ssl.SSLContext | None) -> float:
+    reader, writer = await connect_with_backoff(host, port, attempts, ssl=ctx)
     rtts = []
     for _ in range(6):
         t0 = time.perf_counter_ns()
@@ -76,8 +86,9 @@ def check(args: argparse.Namespace) -> int:
     throttled = _vcgencmd("get_throttled")
     report(throttled in ("n/a", "throttled=0x0"), f"vcgencmd get_throttled: {throttled}")
     try:
-        rtt = asyncio.run(_ping(args.host, args.port, args.attempts))
-        report(True, f"cloud {args.host}:{args.port} answers PING, rtt {rtt:.2f} ms")
+        rtt = asyncio.run(_ping(args.host, args.port, args.attempts, _tls(args)))
+        mode = " over mTLS" if _tls(args) else ""
+        report(True, f"cloud {args.host}:{args.port} answers PING{mode}, rtt {rtt:.2f} ms")
     except EdgeLinkError as err:
         report(False, str(err))
     return 0 if ok else 1
@@ -92,16 +103,17 @@ def run(args: argparse.Namespace) -> int:
     if not b.manifest.dataset_id.startswith(ALLOWED_DATASETS):
         sys.exit(f"dataset {b.manifest.dataset_id!r} must not be replayed from this device")
     period = args.period_ms or 1000.0 * b.manifest.window_n / b.manifest.sample_rate_hz
+    link = {"shape_bps": args.shape_bps, "initial_bps": args.initial_bps or args.shape_bps or 1e6}
     cfg = EdgeConfig(
         alpha=args.alpha, selector=args.selector, mission=b.mission,
-        deadline_ms=args.deadline_ms, period_ms=period,
+        deadline_ms=args.deadline_ms, period_ms=period, load=args.load, **link,
     )  # fmt: skip
     t0 = time.perf_counter()
     try:
         records = asyncio.run(
             run_edge(
                 b, cfg, b.prices, b.energy, x, ids, args.host, args.port, args.telemetry,
-                max_attempts=args.attempts,
+                max_attempts=args.attempts, ssl_context=_tls(args),
             )
         )  # fmt: skip
     except (EdgeLinkError, ValueError, RuntimeError) as err:
@@ -132,7 +144,11 @@ def main() -> int:
     ap.add_argument("--deadline-ms", type=float, default=250.0)
     ap.add_argument("--selector", default="s1_greedy_safe")
     ap.add_argument("--period-ms", type=float, default=0.0, help="0: the window's real period")
+    ap.add_argument("--shape-bps", type=float, default=None, help="app-level uplink pacing")
+    ap.add_argument("--initial-bps", type=float, default=None, help="first bandwidth estimate")
+    ap.add_argument("--load", type=float, default=None, help="fixed edge load (default: measured)")
     ap.add_argument("--attempts", type=int, default=10, help="bounded connect retries")
+    ap.add_argument("--tls-dir", type=Path, default=None, help="device.crt/.key + ca.crt: mTLS")
     ap.add_argument("--expect-id", default="")
     ap.add_argument("--telemetry", type=Path, default=Path("logs/telemetry.msgpack"))
     args = ap.parse_args()

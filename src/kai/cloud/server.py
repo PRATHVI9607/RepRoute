@@ -6,6 +6,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import ssl
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -18,10 +19,12 @@ from kai.contracts import frame as fr
 from kai.contracts.representation import RAW_REP_ID, REP_CODES
 from kai.edge.bundle import load_bundle
 from kai.link.framing import DECISION_CODE, PING_CODE, Reply, pack_reply, read_frame
+from kai.link.tls import load_dir, peer_name, server_context
 
 RAW_CODE = REP_CODES[RAW_REP_ID]
 TelemetryCallback = Callable[[int, str, int, float, float, float], None]
 TelemetryEvent = tuple[int, str, int, float, float, float]
+RecordCallback = Callable[[TelemetryEvent, int, str], None]  # event, payload_bytes, peer
 logger = logging.getLogger(__name__)
 
 
@@ -35,8 +38,14 @@ class Hold:
 
 
 class CloudServer:
-    def __init__(self, zoo: HeadZoo, on_decision: TelemetryCallback | None = None) -> None:
+    def __init__(
+        self,
+        zoo: HeadZoo,
+        on_decision: TelemetryCallback | None = None,
+        on_record: RecordCallback | None = None,
+    ) -> None:
         self.zoo = zoo
+        self.on_record = on_record
         self.hold = Hold()  # the stream of `handle`; `serve_client` makes one per connection
         self.frames = 0
         self.on_decision = on_decision
@@ -95,11 +104,14 @@ class CloudServer:
         event = (frame.window_id, "edge_decision", hold.decision, 0.0, 0.0, 0.0)
         return Reply(frame.window_id, frame.rep_code, "OK", hold.decision), event
 
-    def _emit(self, event: TelemetryEvent | None) -> None:
-        if self.on_decision is None or event is None:
+    def _emit(self, event: TelemetryEvent | None, payload_bytes: int = 0, peer: str = "") -> None:
+        if event is None or (self.on_decision is None and self.on_record is None):
             return
         try:
-            self.on_decision(*event)
+            if self.on_decision is not None:
+                self.on_decision(*event)
+            if self.on_record is not None:
+                self.on_record(event, payload_bytes, peer)
         except Exception:
             logger.warning(
                 "Telemetry callback failed for window_id=%d rep_id=%s",
@@ -113,14 +125,21 @@ class CloudServer:
     ) -> None:
         pending: dict[int, dict[int, int]] = {}
         hold = Hold()
+        peer = peer_name(writer)
+        if peer is None:
+            addr = writer.get_extra_info("peername")
+            peer = f"{addr[0]}:{addr[1]}" if addr else "unknown"
         try:
             while True:
-                reply, event = self._decide(await read_frame(reader), pending, hold)
+                frame = await read_frame(reader)
+                reply, event = self._decide(frame, pending, hold)
                 writer.write(pack_reply(reply))
                 await writer.drain()
-                self._emit(event)  # after the reply: telemetry I/O must not delay the ack
-        except (asyncio.IncompleteReadError, ConnectionResetError):
-            pass  # client closed the connection
+                self._emit(
+                    event, len(frame.payload), peer
+                )  # after the reply: telemetry I/O must not delay the ack
+        except (asyncio.IncompleteReadError, ConnectionResetError, ssl.SSLError):
+            pass  # client closed the connection, or the TLS stream broke
         except fr.FrameError:
             # a corrupt stream cannot be resynchronised: drop the connection
             logger.warning("dropping connection on a corrupt frame", exc_info=True)
@@ -135,22 +154,17 @@ async def serve(
     host: str,
     port: int,
     telemetry_out: Path | None = None,
+    ssl_context: ssl.SSLContext | None = None,
 ) -> None:
     load_bundle(bundle_dir)  # refuse to serve a bundle whose files no longer match its manifest
     sink = None
-    on_decision = None
+    on_record = None
     if telemetry_out is not None:
         telemetry_out.parent.mkdir(parents=True, exist_ok=True)
         sink = telemetry_out.open("a", encoding="utf-8")
 
-        def _on_decision(
-            window_id: int,
-            rep_id: str,
-            decision: int,
-            t_dec_ms: float,
-            t_head_ms: float,
-            cloud_ms: float,
-        ) -> None:
+        def _on_record(event: TelemetryEvent, payload_bytes: int, peer: str) -> None:
+            window_id, rep_id, decision, t_dec_ms, t_head_ms, cloud_ms = event
             record = {
                 "window_id": window_id,
                 "rep_id": rep_id,
@@ -158,15 +172,20 @@ async def serve(
                 "measured_cloud_dec_ms": t_dec_ms,
                 "measured_cloud_head_ms": t_head_ms,
                 "cloud_ms": cloud_ms,
+                "t_unix": time.time(),
+                "payload_bytes": payload_bytes,
+                "peer": peer,
             }
             sink.write(json.dumps(record) + "\n")
             sink.flush()
 
-        on_decision = _on_decision
+        on_record = _on_record
 
-    server = CloudServer(HeadZoo(bundle_dir), on_decision=on_decision)
+    server = CloudServer(HeadZoo(bundle_dir), on_record=on_record)
     try:
-        async with await asyncio.start_server(server.serve_client, host, port) as srv:
+        async with await asyncio.start_server(
+            server.serve_client, host, port, ssl=ssl_context
+        ) as srv:
             await srv.serve_forever()
     finally:
         if sink is not None:
@@ -178,9 +197,11 @@ def main(
     host: str = "0.0.0.0",
     port: int = 7400,
     telemetry_out: Path | None = None,
+    tls_dir: Path | None = None,
 ) -> None:
-    """Run the cloud server for one calibration bundle."""
-    asyncio.run(serve(bundle, host, port, telemetry_out=telemetry_out))
+    """Run the cloud server for one calibration bundle (mutual TLS when `tls_dir` is given)."""
+    ctx = server_context(*load_dir(tls_dir, "cloud")) if tls_dir else None
+    asyncio.run(serve(bundle, host, port, telemetry_out=telemetry_out, ssl_context=ctx))
 
 
 if __name__ == "__main__":

@@ -13,6 +13,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
+from . import live
 from . import repository as repo
 from . import whatif
 from .schemas import (
@@ -1590,3 +1591,9 @@ def bandwidth_whatif(
         "source": repo.display_path(path),
         **body,
     }
+
+
+@app.get("/api/live")
+def live_edge(window_s: float = Query(default=300.0, ge=10.0, le=3600.0)) -> dict[str, Any]:
+    """Tail of the cloud telemetry JSONL (live, uncertified) plus optional device health."""
+    return live.snapshot(window_s)

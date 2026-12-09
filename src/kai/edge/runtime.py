@@ -10,6 +10,7 @@ import asyncio
 import contextlib
 import logging
 import math
+import ssl as ssl_mod
 import time
 from collections import deque
 from dataclasses import dataclass
@@ -32,6 +33,7 @@ from kai.contracts.schemas import EnergyModel, Prices, Variant
 from kai.edge.bundle import Bundle
 from kai.edge.delta import DELTA_MODES, DeltaGate, DeltaMode
 from kai.link.framing import DECISION_CODE, PING_CODE, read_reply
+from kai.link.tls import CLOUD_NAME
 from kai.link.traces import HarmonicMeanEstimator
 from kai.select.base import NO_REP, Decision, Mission, Selector, Window
 from kai.select.cost import CostModel, Profiles, State
@@ -693,23 +695,46 @@ def _validate_run_inputs(
         raise ValueError(f"windows have shape {windows.shape[1:]}; the bundle expects {expected}")
 
 
+async def _tls_connect(
+    host: str, port: int, ctx: ssl_mod.SSLContext
+) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
+    reader, writer = await asyncio.open_connection(host, port, ssl=ctx, server_hostname=CLOUD_NAME)
+    try:
+        writer.write(fr.pack(fr.Frame(PING_CODE, b"\0\0\0\0", 0, 0, b"")))
+        await writer.drain()
+        await read_reply(reader)
+    except BaseException:
+        writer.close()
+        raise
+    return reader, writer
+
+
 async def connect_with_backoff(
     host: str,
     port: int,
     max_attempts: int = 10,
     base_s: float = 0.5,
     cap_s: float = 8.0,
+    ssl: ssl_mod.SSLContext | None = None,
 ) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
     """Open the cloud connection, waiting base·2^k s (capped at `cap_s`) between attempts.
 
     The cloud may still be loading its models, or the Wi-Fi may drop for a moment. After
     `max_attempts` failures an `EdgeLinkError` names the endpoint and the last OS error.
+    With `ssl`, a rejected handshake is not retried: it raises at once. TLS 1.3 reports a refused
+    client certificate only on the first read, so one PING round trip finishes the check.
     """
     last: OSError | None = None
     for attempt in range(max_attempts):
         try:
-            return await asyncio.open_connection(host, port)
+            if ssl is None:
+                return await asyncio.open_connection(host, port)
+            return await _tls_connect(host, port, ssl)
+        except (ssl_mod.SSLError, EOFError, asyncio.IncompleteReadError) as err:
+            raise EdgeLinkError(f"TLS handshake with cloud failed: {err}") from err
         except OSError as err:
+            if ssl is not None and isinstance(err, ConnectionResetError | BrokenPipeError):
+                raise EdgeLinkError(f"TLS handshake with cloud failed: {err!r}") from err
             last = err
             if attempt + 1 < max_attempts:
                 wait_s = min(cap_s, base_s * 2.0**attempt)
@@ -738,6 +763,7 @@ async def run_edge(
     trace_provenance: TraceProvenance | None = None,
     retain_records: bool = True,
     max_attempts: int = 10,
+    ssl_context: ssl_mod.SSLContext | None = None,
 ) -> list[dict]:
     if decision_trace is not None and trace_provenance is None:
         raise ValueError("decision trace output requires explicit run provenance")
@@ -748,7 +774,7 @@ async def run_edge(
         delta_gate(bundle, cfg)  # fail before a connection is open
         if np.any(np.diff(window_ids) <= 0):  # ids restart per unit: a multi-unit stream
             raise ValueError("b14 takes one unit per run: window_ids must strictly increase")
-    reader, writer = await connect_with_backoff(host, port, max_attempts)
+    reader, writer = await connect_with_backoff(host, port, max_attempts, ssl=ssl_context)
     trace_writer = (
         DecisionTraceWriter(decision_trace, trace_provenance)
         if decision_trace and trace_provenance

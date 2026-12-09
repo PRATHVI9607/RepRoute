@@ -197,11 +197,19 @@ def replay(fold: Path, out: Path, n: int = 2000, overrides: Overrides = None) ->
 
 
 @app.command()
-def cloud(bundle_dir: Path, host: str = "0.0.0.0", port: int = 7400) -> None:
-    """Run the cloud server for one bundle."""
+def cloud(
+    bundle_dir: Path,
+    host: str = "0.0.0.0",
+    port: int = 7400,
+    tls_dir: Path | None = None,
+    telemetry_out: Path | None = None,
+) -> None:
+    """Run the cloud server for one bundle (mutual TLS when --tls-dir is given)."""
     from kai.cloud.server import serve
+    from kai.link.tls import load_dir, server_context
 
-    asyncio.run(serve(bundle_dir, host, port))
+    ctx = server_context(*load_dir(tls_dir, "cloud")) if tls_dir else None
+    asyncio.run(serve(bundle_dir, host, port, telemetry_out=telemetry_out, ssl_context=ctx))
 
 
 @app.command()
@@ -210,6 +218,7 @@ def edge(
     windows: Path,
     host: str = "127.0.0.1",
     port: int = 7400,
+    tls_dir: Path | None = None,
     n: int = 500,
     alpha: float = 0.05,
     deadline_ms: float = 250.0,
@@ -237,6 +246,7 @@ def edge(
     from kai.contracts.decision_trace import TraceProvenance
     from kai.edge.bundle import load_bundle
     from kai.edge.runtime import EdgeConfig, run_edge
+    from kai.link.tls import client_context, load_dir
 
     with np.load(windows) as z:
         x, ids = z["x"][:n], z["window_id"][:n]
@@ -263,6 +273,7 @@ def edge(
             config_hash=trace_config_hash,
             bundle_id=b.manifest.bundle_id,
         )
+    ctx = client_context(*load_dir(tls_dir, "device")) if tls_dir else None
     records = asyncio.run(
         run_edge(
             b,
@@ -277,6 +288,7 @@ def edge(
             decision_trace=trace_path,
             trace_provenance=trace_provenance,
             retain_records=not record_decision_trace,
+            ssl_context=ctx,
         )
     )
     if record_decision_trace:

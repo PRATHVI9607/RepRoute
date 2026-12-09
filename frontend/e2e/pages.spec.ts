@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { watchErrors } from './helpers'
 
-const pages = ['/', '/results', '/shhs-replay', '/overview', '/datasets', '/windows', '/representations', '/certification', '/selection', '/network', '/experiments', '/decision', '/artifacts']
+const pages = ['/', '/results', '/live', '/shhs-replay', '/overview', '/datasets', '/windows', '/representations', '/certification', '/selection', '/network', '/experiments', '/decision', '/artifacts']
 
 for (const path of pages) {
   test(`page ${path} renders without console errors`, async ({ page }) => {

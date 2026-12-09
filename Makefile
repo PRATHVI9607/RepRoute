@@ -1,5 +1,5 @@
 # One-command shortcuts. Everything runs in the locked uv environment.
-.PHONY: docker-loop setup setup-gpu verify lint types tests check data folds profile experiments figures report paper-artifacts mini-paper demo demo-replay
+.PHONY: pi-up pi-down pi-status pi-logs docker-loop setup setup-gpu verify lint types tests check data folds profile experiments figures report paper-artifacts mini-paper demo demo-replay
 
 setup:            ## CPU-only lab environment (the default, PRD §10)
 	uv sync --extra lab --extra cpu --all-groups --frozen
@@ -49,3 +49,18 @@ demo:             ## dashboard: API :8000 + UI :5173; the SHHS replay service :8
 	$(if $(REPROUTE_REPLAY_TOKEN),(uv run --locked --no-sync --with fastapi --with uvicorn python -m scripts.replay_service --input-root "$(REPLAY_IN)" --output-root "$(REPLAY_OUT)") &) \
 	(cd frontend && npm run dev -- --port 5173) & \
 	wait
+
+PI ?= hikigaya@fuyutsuki.local
+DS ?= har
+pi-up:            ## install + start the cloud user service for DS (BUNDLE_ID, PORT, TLS_DIR optional), then start kai-edge on the Pi
+	DS=$(DS) deploy/install-cloud-service.sh
+	systemctl --user start kai-cloud
+	ssh $(PI) 'sudo systemctl start kai-edge'
+pi-down:          ## stop kai-edge on the Pi, then the cloud user service
+	ssh $(PI) 'sudo systemctl stop kai-edge'
+	systemctl --user stop kai-cloud
+pi-status:        ## cloud service state, Pi service state, last 5 Pi journal lines, Pi temperature and throttle flags
+	@echo "cloud: $$(systemctl --user is-active kai-cloud)"
+	@ssh $(PI) 'echo "edge: $$(systemctl is-active kai-edge)"; journalctl -u kai-edge -n 5 --no-pager; vcgencmd measure_temp get_throttled'
+pi-logs:          ## follow both journals (Ctrl-C stops)
+	@journalctl --user -u kai-cloud -f -n 10 & p=$$!; trap 'kill $$p' EXIT; ssh $(PI) 'journalctl -u kai-edge -f -n 10'

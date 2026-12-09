@@ -54,6 +54,20 @@ KAI_WORK=transfer/har CUDA_VISIBLE_DEVICES= uv run --no-sync kai cloud \
 The export prints the exact cloud command. If the laptop firewall is on, allow the port:
 `sudo ufw allow 7400/tcp` (or firewalld: `sudo firewall-cmd --add-port=7400/tcp`).
 
+### Encrypt the link (mutual TLS, optional, ADR 0035)
+
+Once, on the laptop (keys go to `~/.config/kai/pki`, outside the repo):
+
+```bash
+scripts/pi/make_certs.sh ca && scripts/pi/make_certs.sh cloud && scripts/pi/make_certs.sh device pi1
+```
+
+`DEVICE=pi1 scripts/pi/export_bundle.sh ... user@pi` then copies the device cert, key (mode 600) and
+`ca.crt` to `~/kai-edge/tls/` and prints the cloud command with `--tls-dir ~/.config/kai/pki`.
+`run_edge.sh` uses TLS when `~/kai-edge/tls/device.crt` exists (override with `TLS_DIR`), the PING
+health check included. Without those files the link stays plain TCP. Certs last 1 year; there is no
+revocation list (see the ADR).
+
 ## 5. Run on the Pi
 
 ```bash
@@ -98,6 +112,7 @@ journalctl -u kai-edge -f
 | `cannot reach the cloud at ... after 10 attempts` | cloud not running, wrong `CLOUD_HOST` in `edge.env`, firewall, or Wi-Fi client isolation on the router. From the Pi: `nc -vz <laptop-ip> 7400` |
 | `hash mismatch for ...` | the bundle changed after calibration: re-run `export_bundle.sh` |
 | `NeedsBundleError: cloud replied NEEDS_BUNDLE` | the cloud serves a different bundle than the edge: start the cloud on the bundle id the export printed |
+| `TLS handshake with cloud failed` | the cloud has no `--tls-dir`, the device cert is from another CA, or it expired: re-run `make_certs.sh device <name>` and the export |
 | `link to ... lost mid-run` | Wi-Fi drop or cloud stopped. The run is not resumed in place (the cloud's per-connection state is gone): re-run. |
 | `invalid EdgeConfig: ...` | a setting in `edge.env` is out of range (alpha in (0,1), period > 0, ...) |
 | `vcgencmd get_throttled` not `0x0` | undervoltage or thermal throttle: use the official 5 V 3 A supply, add a heatsink, re-run |

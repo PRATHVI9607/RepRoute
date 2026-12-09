@@ -1,0 +1,50 @@
+{"window_id": 0, "rep_id": "edge_decision", "decision": 0, "t_unix": 1700000000.0, "payload_bytes": 0, "peer": "synthetic-pi:5000", "cloud_ms": 5.0}
+{"window_id": 1, "rep_id": "r2b_wavelet", "decision": 1, "t_unix": 1700000001.0, "payload_bytes": 240, "peer": "synthetic-pi:5000", "cloud_ms": 5.0}
+{"window_id": 2, "rep_id": "r2b_wavelet", "decision": 2, "t_unix": 1700000002.0, "payload_bytes": 240, "peer": "synthetic-pi:5000", "cloud_ms": 5.0}
+{"window_id": 3, "rep_id": "r2b_wavelet", "decision": 3, "t_unix": 1700000003.0, "payload_bytes": 240, "peer": "synthetic-pi:5000", "cloud_ms": 5.0}
+{"window_id": 4, "rep_id": "r2b_wavelet", "decision": 4, "t_unix": 1700000004.0, "payload_bytes": 240, "peer": "synthetic-pi:5000", "cloud_ms": 5.0}
+{"window_id": 5, "rep_id": "edge_decision", "decision": 0, "t_unix": 1700000005.0, "payload_bytes": 0, "peer": "synthetic-pi:5000", "cloud_ms": 5.0}
+{"window_id": 6, "rep_id": "r2b_wavelet", "decision": 1, "t_unix": 1700000006.0, "payload_bytes": 240, "peer": "synthetic-pi:5000", "cloud_ms": 5.0}
+{"window_id": 7, "rep_id": "r2b_wavelet", "decision": 2, "t_unix": 1700000007.0, "payload_bytes": 240, "peer": "synthetic-pi:5000", "cloud_ms": 5.0}
+{"window_id": 8, "rep_id": "r2b_wavelet", "decision": 3, "t_unix": 1700000008.0, "payload_bytes": 240, "peer": "synthetic-pi:5000", "cloud_ms": 5.0}
+{"window_id": 9, "rep_id": "r2b_wavelet", "decision": 4, "t_unix": 1700000009.0, "payload_bytes": 240, "peer": "synthetic-pi:5000", "cloud_ms": 5.0}
+{"window_id": 10, "rep_id": "edge_decision", "decision": 0, "measured_cloud_dec_ms": 1.47, "measured_cloud_head_ms": 0.73, "cloud_ms": 4.31, "t_unix": 1700000010.0, "payload_bytes": 0, "peer": "synthetic-pi:5000"}
+{"window_id": 11, "rep_id": "r2b_wavelet", "decision": 1, "measured_cloud_dec_ms": 1.92, "measured_cloud_head_ms": 0.79, "cloud_ms": 3.13, "t_unix": 1700000011.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 12, "rep_id": "r2b_wavelet", "decision": 2, "measured_cloud_dec_ms": 2.68, "measured_cloud_head_ms": 1.06, "cloud_ms": 6.85, "t_unix": 1700000012.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 13, "rep_id": "r2b_wavelet", "decision": 3, "measured_cloud_dec_ms": 1.37, "measured_cloud_head_ms": 1.49, "cloud_ms": 8.16, "t_unix": 1700000013.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 14, "rep_id": "r2b_wavelet", "decision": 4, "measured_cloud_dec_ms": 1.24, "measured_cloud_head_ms": 0.83, "cloud_ms": 7.33, "t_unix": 1700000014.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 15, "rep_id": "edge_decision", "decision": 0, "measured_cloud_dec_ms": 2.42, "measured_cloud_head_ms": 1.44, "cloud_ms": 5.53, "t_unix": 1700000015.0, "payload_bytes": 0, "peer": "synthetic-pi:5000"}
+{"window_id": 16, "rep_id": "r2b_wavelet", "decision": 1, "measured_cloud_dec_ms": 2.66, "measured_cloud_head_ms": 1.17, "cloud_ms": 4.82, "t_unix": 1700000016.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 17, "rep_id": "r2b_wavelet", "decision": 2, "measured_cloud_dec_ms": 2.18, "measured_cloud_head_ms": 1.38, "cloud_ms": 8.08, "t_unix": 1700000017.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 18, "rep_id": "r2b_wavelet", "decision": 3, "measured_cloud_dec_ms": 2.01, "measured_cloud_head_ms": 1.09, "cloud_ms": 3.21, "t_unix": 1700000018.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 19, "rep_id": "r2b_wavelet", "decision": 4, "measured_cloud_dec_ms": 1.49, "measured_cloud_head_ms": 1.3, "cloud_ms": 5.49, "t_unix": 1700000019.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 20, "rep_id": "edge_decision", "decision": 0, "measured_cloud_dec_ms": 1.35, "measured_cloud_head_ms": 1.05, "cloud_ms": 7.22, "t_unix": 1700000020.0, "payload_bytes": 0, "peer": "synthetic-pi:5000"}
+{"window_id": 21, "rep_id": "r2b_wavelet", "decision": 1, "measured_cloud_dec_ms": 2.35, "measured_cloud_head_ms": 0.87, "cloud_ms": 5.63, "t_unix": 1700000021.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 22, "rep_id": "r2b_wavelet", "decision": 2, "measured_cloud_dec_ms": 2.02, "measured_cloud_head_ms": 1.28, "cloud_ms": 6.13, "t_unix": 1700000022.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 23, "rep_id": "r2b_wavelet", "decision": 3, "measured_cloud_dec_ms": 1.79, "measured_cloud_head_ms": 0.99, "cloud_ms": 3.18, "t_unix": 1700000023.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 24, "rep_id": "r2b_wavelet", "decision": 4, "measured_cloud_dec_ms": 1.09, "measured_cloud_head_ms": 1.2, "cloud_ms": 8.9, "t_unix": 1700000024.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 25, "rep_id": "edge_decision", "decision": 0, "measured_cloud_dec_ms": 2.19, "measured_cloud_head_ms": 0.89, "cloud_ms": 4.02, "t_unix": 1700000025.0, "payload_bytes": 0, "peer": "synthetic-pi:5000"}
+{"window_id": 26, "rep_id": "r2b_wavelet", "decision": 1, "measured_cloud_dec_ms": 2.0, "measured_cloud_head_ms": 1.48, "cloud_ms": 7.62, "t_unix": 1700000026.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 27, "rep_id": "r2b_wavelet", "decision": 2, "measured_cloud_dec_ms": 2.08, "measured_cloud_head_ms": 1.36, "cloud_ms": 4.39, "t_unix": 1700000027.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 28, "rep_id": "r2b_wavelet", "decision": 3, "measured_cloud_dec_ms": 2.03, "measured_cloud_head_ms": 1.45, "cloud_ms": 6.47, "t_unix": 1700000028.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 29, "rep_id": "r2b_wavelet", "decision": 4, "measured_cloud_dec_ms": 1.92, "measured_cloud_head_ms": 0.77, "cloud_ms": 6.29, "t_unix": 1700000029.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 30, "rep_id": "edge_decision", "decision": 0, "measured_cloud_dec_ms": 2.91, "measured_cloud_head_ms": 0.51, "cloud_ms": 7.7, "t_unix": 1700000030.0, "payload_bytes": 0, "peer": "synthetic-pi:5000"}
+{"window_id": 31, "rep_id": "r2b_wavelet", "decision": 1, "measured_cloud_dec_ms": 2.64, "measured_cloud_head_ms": 1.39, "cloud_ms": 7.44, "t_unix": 1700000031.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 32, "rep_id": "r2b_wavelet", "decision": 2, "measured_cloud_dec_ms": 2.62, "measured_cloud_head_ms": 1.02, "cloud_ms": 6.37, "t_unix": 1700000032.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 33, "rep_id": "r2b_wavelet", "decision": 3, "measured_cloud_dec_ms": 1.85, "measured_cloud_head_ms": 0.56, "cloud_ms": 8.22, "t_unix": 1700000033.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 34, "rep_id": "r2b_wavelet", "decision": 4, "measured_cloud_dec_ms": 2.14, "measured_cloud_head_ms": 0.7, "cloud_ms": 6.03, "t_unix": 1700000034.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 35, "rep_id": "edge_decision", "decision": 0, "measured_cloud_dec_ms": 1.97, "measured_cloud_head_ms": 0.86, "cloud_ms": 5.08, "t_unix": 1700000035.0, "payload_bytes": 0, "peer": "synthetic-pi:5000"}
+{"window_id": 36, "rep_id": "r2b_wavelet", "decision": 1, "measured_cloud_dec_ms": 2.08, "measured_cloud_head_ms": 1.12, "cloud_ms": 6.67, "t_unix": 1700000036.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 37, "rep_id": "r2b_wavelet", "decision": 2, "measured_cloud_dec_ms": 1.92, "measured_cloud_head_ms": 0.53, "cloud_ms": 4.38, "t_unix": 1700000037.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 38, "rep_id": "r2b_wavelet", "decision": 3, "measured_cloud_dec_ms": 1.35, "measured_cloud_head_ms": 1.08, "cloud_ms": 8.17, "t_unix": 1700000038.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 39, "rep_id": "r2b_wavelet", "decision": 4, "measured_cloud_dec_ms": 2.6, "measured_cloud_head_ms": 1.3, "cloud_ms": 7.9, "t_unix": 1700000039.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 40, "rep_id": "edge_decision", "decision": 0, "measured_cloud_dec_ms": 1.51, "measured_cloud_head_ms": 1.34, "cloud_ms": 7.04, "t_unix": 1700000040.0, "payload_bytes": 0, "peer": "synthetic-pi:5000"}
+{"window_id": 41, "rep_id": "r2b_wavelet", "decision": 1, "measured_cloud_dec_ms": 1.17, "measured_cloud_head_ms": 0.52, "cloud_ms": 3.09, "t_unix": 1700000041.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 42, "rep_id": "r2b_wavelet", "decision": 2, "measured_cloud_dec_ms": 2.51, "measured_cloud_head_ms": 0.75, "cloud_ms": 3.66, "t_unix": 1700000042.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 43, "rep_id": "r2b_wavelet", "decision": 3, "measured_cloud_dec_ms": 2.25, "measured_cloud_head_ms": 0.84, "cloud_ms": 3.42, "t_unix": 1700000043.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 44, "rep_id": "r2b_wavelet", "decision": 4, "measured_cloud_dec_ms": 1.32, "measured_cloud_head_ms": 1.03, "cloud_ms": 4.01, "t_unix": 1700000044.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 45, "rep_id": "edge_decision", "decision": 0, "measured_cloud_dec_ms": 1.55, "measured_cloud_head_ms": 1.21, "cloud_ms": 5.73, "t_unix": 1700000045.0, "payload_bytes": 0, "peer": "synthetic-pi:5000"}
+{"window_id": 46, "rep_id": "r2b_wavelet", "decision": 1, "measured_cloud_dec_ms": 1.64, "measured_cloud_head_ms": 0.97, "cloud_ms": 3.14, "t_unix": 1700000046.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 47, "rep_id": "r2b_wavelet", "decision": 2, "measured_cloud_dec_ms": 1.77, "measured_cloud_head_ms": 0.92, "cloud_ms": 4.13, "t_unix": 1700000047.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 48, "rep_id": "r2b_wavelet", "decision": 3, "measured_cloud_dec_ms": 1.22, "measured_cloud_head_ms": 1.4, "cloud_ms": 6.06, "t_unix": 1700000048.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
+{"window_id": 49, "rep_id": "r2b_wavelet", "decision": 4, "measured_cloud_dec_ms": 1.42, "measured_cloud_head_ms": 1.11, "cloud_ms": 7.9, "t_unix": 1700000049.0, "payload_bytes": 240, "peer": "synthetic-pi:5000"}
