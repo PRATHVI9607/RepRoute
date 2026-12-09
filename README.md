@@ -546,7 +546,7 @@ Open `http://localhost:5173`. The API base defaults to `http://localhost:8000/ap
 
 ### One command
 
-`make demo` starts the API (`:8000`) and the UI (`:5173`); Ctrl+C stops both. Open `http://localhost:5173`: the Live Demo page also shows the Sleep-EDF night replay and the link-speed what-if, and **Before / After** lists the exploratory macro-F1 gains and losses. Run `make demo-replay` first if `experiments/demo/` is missing, then `KAI_WORK=transfer/sleepedf uv run --no-sync python scripts/demo_night.py`. Setting `REPLAY_TOKEN` (and `REPLAY_IN`, `REPLAY_OUT`) also starts the local SHHS replay service on `:8765`; see `docs/shhs-prototype-testing.md`.
+`make demo` starts the API (`:8000`) and the UI (`:5173`); Ctrl+C stops both. The first run needs the network: `uv` fetches FastAPI and Uvicorn into its cache, and the UI needs `cd frontend && npm ci` once. Open `http://localhost:5173`: the Live Demo page also shows the Sleep-EDF night replay and the link-speed what-if, and **Before / After** lists the exploratory macro-F1 gains and losses. Run `make demo-replay` first if `experiments/demo/` is missing, then `KAI_WORK=transfer/sleepedf uv run --no-sync python scripts/demo_night.py`. Setting `REPLAY_TOKEN` (and `REPLAY_IN`, `REPLAY_OUT`) also starts the local SHHS replay service on `:8765`; see `docs/shhs-prototype-testing.md`.
 
 ### Dashboard routes
 
