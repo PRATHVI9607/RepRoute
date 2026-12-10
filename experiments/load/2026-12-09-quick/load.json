@@ -1,0 +1,50 @@
+{
+ "meta": {
+  "date": "2026-12-09",
+  "windows": 20,
+  "period_ms": 20.0,
+  "cpus": 12,
+  "quick": true
+ },
+ "rows": [
+  {
+   "k": 1,
+   "windows_per_edge": 20,
+   "wall_s": 0.4,
+   "windows_per_s": 50.1,
+   "delivered_pct": 100.0,
+   "latency_p50_ms": 1.754855498994608,
+   "latency_p95_ms": 2.9415106495536985,
+   "latency_p99_ms": 3.1519645299806376,
+   "cloud_cpu_pct": 0.0,
+   "cloud_rss_mb": 254.4,
+   "edge_errors": []
+  },
+  {
+   "k": 2,
+   "windows_per_edge": 20,
+   "wall_s": 0.39,
+   "windows_per_s": 101.5,
+   "delivered_pct": 100.0,
+   "latency_p50_ms": 2.1117970000097266,
+   "latency_p95_ms": 3.6948055253685643,
+   "latency_p99_ms": 3.8761064502294063,
+   "cloud_cpu_pct": 5.1,
+   "cloud_rss_mb": 254.8,
+   "edge_errors": []
+  },
+  {
+   "k": 4,
+   "windows_per_edge": 20,
+   "wall_s": 0.4,
+   "windows_per_s": 202.3,
+   "delivered_pct": 100.0,
+   "latency_p50_ms": 1.72337224918622,
+   "latency_p95_ms": 3.443924400881334,
+   "latency_p99_ms": 3.9747154040384682,
+   "cloud_cpu_pct": 2.5,
+   "cloud_rss_mb": 254.8,
+   "edge_errors": []
+  }
+ ]
+}
