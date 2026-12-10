@@ -13,7 +13,7 @@ real Wi-Fi with mutual TLS; the cloud runs on the laptop. Fixed before the first
 Exploratory: added after the pre-registered E7, not a verdict of record.
 
     KAI_WORK=transfer/har uv run --no-sync python scripts/pi/e7_pi.py \
-        --pi hikigaya@fuyutsuki.local --cloud-host 192.168.0.102 --tls-dir ~/.config/kai/pki
+        --pi <user>@<pi-host> --cloud-host <laptop-lan-ip> --tls-dir ~/.config/kai/pki
 """
 
 from __future__ import annotations
