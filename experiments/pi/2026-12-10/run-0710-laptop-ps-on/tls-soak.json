@@ -1,0 +1,37 @@
+{
+ "health": {
+  "samples": 4,
+  "hours": 0.025,
+  "temp_c_min": 30.6,
+  "temp_c_max": 32.6,
+  "throttled_flags": [
+   "0x0"
+  ],
+  "mem_avail_mb_min": 680.0,
+  "edge_rss_mb_max": 91.0,
+  "edge_rss_mb_per_h": -2.5275115259027336e-12
+ },
+ "runs": [
+  {
+   "file": "telemetry-tls-soak.msgpack",
+   "windows": 100,
+   "delivered": 100,
+   "rep_hist": {
+    "r0_raw": 26,
+    "r2a_wavelet": 10,
+    "r2b_wavelet": 27,
+    "r3_spectral": 4,
+    "r4_summary": 3,
+    "r6_bottleneck": 27,
+    "r7_vq": 3
+   },
+   "median_wire_bytes": 152.0,
+   "deadline_misses": 0,
+   "median_bandwidth_bps": 1000000.0,
+   "latency_p50_ms": 68.96593149896175,
+   "latency_p95_ms": 126.83240539819194,
+   "first_p50_ms": null,
+   "last_p50_ms": null
+  }
+ ]
+}

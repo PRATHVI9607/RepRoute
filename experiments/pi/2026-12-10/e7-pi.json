@@ -1,0 +1,107 @@
+{
+ "status": "exploratory (not a pre-registered verdict)",
+ "edge_profile": "rpi4",
+ "des_rtt_measured": {
+  "backend": "Raspberry Pi 4 edge over home Wi-Fi with mutual TLS, laptop cloud, token-bucket pacing, 300 windows per rate at a 1000 ms period",
+  "max_p50_rel_gap": 0.8959231231719329,
+  "min_selection_agreement": 1.0,
+  "n_rows_unmeasured": 0,
+  "rows": [
+   {
+    "bandwidth_bps": 256000.0,
+    "p50_real_ms": 87.55233399999861,
+    "p50_sim_ms": 14.524274999786257,
+    "p50_rel_gap": 0.8341075064910721,
+    "p95_real_ms": 142.83009765007216,
+    "p95_sim_ms": 24.91848249985651,
+    "selection_agreement": 1.0,
+    "delivered_real": 1.0,
+    "bandwidth_estimate_real_bps": 256000.0,
+    "des_rtt_ms": 3.072451
+   },
+   {
+    "bandwidth_bps": 1000000.0,
+    "p50_real_ms": 88.40673400003986,
+    "p50_sim_ms": 9.838049999800091,
+    "p50_rel_gap": 0.8887183186769951,
+    "p95_real_ms": 190.27894995005562,
+    "p95_sim_ms": 11.71113249984046,
+    "selection_agreement": 1.0,
+    "delivered_real": 1.0,
+    "bandwidth_estimate_real_bps": 1000000.0,
+    "des_rtt_ms": 1.767751
+   },
+   {
+    "bandwidth_bps": 5000000.0,
+    "p50_real_ms": 79.4141480000274,
+    "p50_sim_ms": 8.265176499804738,
+    "p50_rel_gap": 0.8959231231719329,
+    "p95_real_ms": 129.04446490006583,
+    "p95_sim_ms": 8.985596499812232,
+    "selection_agreement": 1.0,
+    "delivered_real": 1.0,
+    "bandwidth_estimate_real_bps": 5000000.0,
+    "des_rtt_ms": 1.787839
+   }
+  ],
+  "bundle_id": "d1a59c33c002",
+  "bundle_git_sha": "3efc2ea59e3e0da279c18d0f86919c8457165f19",
+  "profiles_sha256": "dd7b095c3f88da6226bcb8a10e7bf4ec101e832e7cd14304b1c64446f75f8fcd",
+  "selector": "s1_greedy_safe",
+  "H7_pass": false
+ },
+ "des_rtt_zero": {
+  "backend": "Raspberry Pi 4 edge over home Wi-Fi with mutual TLS, laptop cloud, token-bucket pacing, 300 windows per rate at a 1000 ms period",
+  "max_p50_rel_gap": 0.9071795494198196,
+  "min_selection_agreement": 1.0,
+  "n_rows_unmeasured": 0,
+  "rows": [
+   {
+    "bandwidth_bps": 256000.0,
+    "p50_real_ms": 87.55233399999861,
+    "p50_sim_ms": 12.988049499796261,
+    "p50_rel_gap": 0.8516538748150738,
+    "p95_real_ms": 142.83009765007216,
+    "p95_sim_ms": 23.38225699980967,
+    "selection_agreement": 1.0,
+    "delivered_real": 1.0,
+    "bandwidth_estimate_real_bps": 256000.0,
+    "des_rtt_ms": 0.0
+   },
+   {
+    "bandwidth_bps": 1000000.0,
+    "p50_real_ms": 88.40673400003986,
+    "p50_sim_ms": 8.954174499805845,
+    "p50_rel_gap": 0.8987161487064796,
+    "p95_real_ms": 190.27894995005562,
+    "p95_sim_ms": 10.827256999817791,
+    "selection_agreement": 1.0,
+    "delivered_real": 1.0,
+    "bandwidth_estimate_real_bps": 1000000.0,
+    "des_rtt_ms": 0.0
+   },
+   {
+    "bandwidth_bps": 5000000.0,
+    "p50_real_ms": 79.4141480000274,
+    "p50_sim_ms": 7.371256999803677,
+    "p50_rel_gap": 0.9071795494198196,
+    "p95_real_ms": 129.04446490006583,
+    "p95_sim_ms": 8.09167699979767,
+    "selection_agreement": 1.0,
+    "delivered_real": 1.0,
+    "bandwidth_estimate_real_bps": 5000000.0,
+    "des_rtt_ms": 0.0
+   }
+  ],
+  "bundle_id": "d1a59c33c002",
+  "bundle_git_sha": "3efc2ea59e3e0da279c18d0f86919c8457165f19",
+  "profiles_sha256": "dd7b095c3f88da6226bcb8a10e7bf4ec101e832e7cd14304b1c64446f75f8fcd",
+  "selector": "s1_greedy_safe",
+  "H7_pass": false
+ },
+ "pi_rtt_ms_median_per_rate": [
+  3.072451,
+  1.767751,
+  1.787839
+ ]
+}

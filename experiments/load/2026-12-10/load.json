@@ -1,0 +1,89 @@
+{
+ "meta": {
+  "date": "2026-12-10",
+  "windows": 100,
+  "period_ms": 20.0,
+  "cpus": 12,
+  "quick": false
+ },
+ "rows": [
+  {
+   "k": 1,
+   "windows_per_edge": 100,
+   "wall_s": 2.0,
+   "windows_per_s": 50.1,
+   "delivered_pct": 100.0,
+   "latency_p50_ms": 1.245329999367129,
+   "latency_p95_ms": 1.820091598640317,
+   "latency_p99_ms": 1.8590466195768724,
+   "cloud_cpu_pct": 1.0,
+   "cloud_rss_mb": 254.5,
+   "edge_errors": []
+  },
+  {
+   "k": 2,
+   "windows_per_edge": 100,
+   "wall_s": 1.99,
+   "windows_per_s": 100.3,
+   "delivered_pct": 100.0,
+   "latency_p50_ms": 1.7812240008164197,
+   "latency_p95_ms": 2.9823120483841947,
+   "latency_p99_ms": 3.4425502508850876,
+   "cloud_cpu_pct": 3.0,
+   "cloud_rss_mb": 254.6,
+   "edge_errors": []
+  },
+  {
+   "k": 4,
+   "windows_per_edge": 100,
+   "wall_s": 1.99,
+   "windows_per_s": 200.6,
+   "delivered_pct": 100.0,
+   "latency_p50_ms": 1.3326354986065243,
+   "latency_p95_ms": 2.8090224020565455,
+   "latency_p99_ms": 3.19877325970487,
+   "cloud_cpu_pct": 3.0,
+   "cloud_rss_mb": 254.7,
+   "edge_errors": []
+  },
+  {
+   "k": 8,
+   "windows_per_edge": 100,
+   "wall_s": 2.0,
+   "windows_per_s": 400.7,
+   "delivered_pct": 100.0,
+   "latency_p50_ms": 1.0486144995368691,
+   "latency_p95_ms": 2.996517421703907,
+   "latency_p99_ms": 4.349596984197186,
+   "cloud_cpu_pct": 5.0,
+   "cloud_rss_mb": 254.9,
+   "edge_errors": []
+  },
+  {
+   "k": 16,
+   "windows_per_edge": 100,
+   "wall_s": 2.0,
+   "windows_per_s": 800.1,
+   "delivered_pct": 100.0,
+   "latency_p50_ms": 0.650729749811898,
+   "latency_p95_ms": 1.6633879480924751,
+   "latency_p99_ms": 2.7556661021515363,
+   "cloud_cpu_pct": 8.5,
+   "cloud_rss_mb": 256.4,
+   "edge_errors": []
+  },
+  {
+   "k": 32,
+   "windows_per_edge": 100,
+   "wall_s": 2.01,
+   "windows_per_s": 1593.2,
+   "delivered_pct": 100.0,
+   "latency_p50_ms": 0.6477547494788738,
+   "latency_p95_ms": 1.7006838748931163,
+   "latency_p99_ms": 9.942506874449446,
+   "cloud_cpu_pct": 15.4,
+   "cloud_rss_mb": 257.0,
+   "edge_errors": []
+  }
+ ]
+}

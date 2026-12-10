@@ -113,6 +113,7 @@ journalctl -u kai-edge -f
 | Symptom | Cause / fix |
 |---|---|
 | `cannot reach the cloud at ... after 10 attempts` | cloud not running, wrong `CLOUD_HOST` in `edge.env`, firewall, or Wi-Fi client isolation on the router. From the Pi: `nc -vz <laptop-ip> 7400` |
+| latency ~70-90 ms at a 1 s period, but `ping` with `-i 0.01` takes ~3 ms; or the Pi drops Wi-Fi for minutes | Wi-Fi power saving (`iw dev wlan0 get power_save`). Pi, permanent: `printf '[connection]\nwifi.powersave = 2\n' \| sudo tee /etc/NetworkManager/conf.d/90-wifi-powersave-off.conf` and reboot. Laptop cloud on Wi-Fi, until reboot: `sudo iw dev wlan0 set power_save off`. Measured in `experiments/pi/2026-12-10/README.md` |
 | `hash mismatch for ...` | the bundle changed after calibration: re-run `export_bundle.sh` |
 | `NeedsBundleError: cloud replied NEEDS_BUNDLE` | the cloud serves a different bundle than the edge: start the cloud on the bundle id the export printed |
 | `TLS handshake with cloud failed` | the cloud has no `--tls-dir`, the device cert is from another CA, or it expired: re-run `make_certs.sh device <name>` and the export |

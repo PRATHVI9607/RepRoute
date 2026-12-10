@@ -73,6 +73,8 @@ def main() -> int:  # noqa: PLR0915 - one linear run, kept in order
     with tempfile.TemporaryDirectory() as tmp:
         npz = Path(tmp) / "e7.npz"
         np.savez(npz, x=ws.x[pick], window_id=ws.window_id[pick])
+        probe = f"test -d ~/kai-edge/bundle/{bid} && echo y || true"
+        had = sh("ssh", args.pi, probe).strip() == "y"
         sh("ssh", args.pi, f"mkdir -p ~/kai-edge/bundle/{bid} ~/kai-edge/logs")
         files = map(str, sorted(path.iterdir()))
         sh("scp", "-q", "-r", *files, f"{args.pi}:kai-edge/bundle/{bid}/")
@@ -119,6 +121,8 @@ def main() -> int:  # noqa: PLR0915 - one linear run, kept in order
     finally:
         cloud.terminate()
         cloud.wait(10)
+        if not had:  # run_edge.sh needs exactly one bundle dir on the Pi
+            sh("ssh", args.pi, f"rm -rf ~/kai-edge/bundle/{bid} ~/kai-edge/e7.npz")
 
     backend = (
         "Raspberry Pi 4 edge over home Wi-Fi with mutual TLS, laptop cloud, token-bucket pacing, "

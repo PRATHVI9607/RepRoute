@@ -1,0 +1,37 @@
+{
+ "health": {
+  "samples": 17,
+  "hours": 0.13361111111111112,
+  "temp_c_min": 30.1,
+  "temp_c_max": 34.5,
+  "throttled_flags": [
+   "0x0"
+  ],
+  "mem_avail_mb_min": 688.0,
+  "edge_rss_mb_max": 91.0,
+  "edge_rss_mb_per_h": 2.635932798090109
+ },
+ "runs": [
+  {
+   "file": "telemetry-20261210-071300.msgpack",
+   "windows": 100,
+   "delivered": 100,
+   "rep_hist": {
+    "r0_raw": 26,
+    "r2a_wavelet": 10,
+    "r2b_wavelet": 27,
+    "r3_spectral": 4,
+    "r4_summary": 3,
+    "r6_bottleneck": 27,
+    "r7_vq": 3
+   },
+   "median_wire_bytes": 152.0,
+   "deadline_misses": 7,
+   "median_bandwidth_bps": 1000000.0,
+   "latency_p50_ms": 70.75824549997445,
+   "latency_p95_ms": 425.79448455001017,
+   "first_p50_ms": null,
+   "last_p50_ms": null
+  }
+ ]
+}
