@@ -23,11 +23,11 @@
 </p>
 
 <p align="center">
-  <i>A research system for studying risk-aware edge-to-cloud representation selection, certification, and network cost under explicit evaluation assumptions.</i>
+  <i>A research system for studying risk-aware edge-to-cloud representation selection, statistical sufficiency certification, and network cost under explicit leave-units-out evaluation assumptions.</i>
 </p>
 
 <!-- REPOSITORY LINKS -->
-[**Repository**](https://github.com/PRATHVI9607/RepRoute.git) • [**PRD Specification**](PRD.md) • [**Architecture**](docs/architecture.md) • [**Experimental Results**](docs/research/results.md) • [**Theory & Proofs**](docs/theory/)
+[**Repository**](https://github.com/PRATHVI9607/RepRoute.git) • [**Project Status**](status.md) • [**PRD Specification**](PRD.md) • [**Architecture**](docs/architecture.md) • [**Experimental Results**](docs/research/results.md) • [**Theory & Proofs**](docs/theory/)
 
 </div>
 
@@ -40,6 +40,7 @@
 
 <!-- METRICS HUD STRIP -->
 <div align="center">
+  <img src="assets/banners/metrics-strip.svg" alt="RepRoute Verified Performance Metrics" width="100%"/>
 </div>
 
 ---
@@ -52,8 +53,9 @@
 - [Heterogeneous Representation Zoo (R0–R7)](#-heterogeneous-representation-zoo-r0r7)
 - [Technical Stack & Tooling](#-technical-stack--tooling)
 - [Experimental Benchmarks & Validation](#-experimental-benchmarks--validation)
-- [Edge Runtime vs. Cloud Server](#-edge-runtime-vs-cloud-server)
+- [Edge Runtime, Cloud Server & Raspberry Pi 4](#-edge-runtime-cloud-server--raspberry-pi-4)
 - [Network Emulation & Simulation Suite](#-network-emulation--simulation-suite)
+- [Research Dashboard (Read-Only)](#-research-dashboard-read-only)
 - [Repository Anatomy](#-repository-anatomy)
 - [Developer Onboarding & Quick Start](#-developer-onboarding--quick-start)
 - [Reproducing Academic Artifacts](#-reproducing-academic-artifacts)
@@ -69,8 +71,6 @@
 ### The Industrial IoT Bottleneck
 
 In condition-based predictive maintenance, high-rate vibration accelerometers deployed on rotating machinery (bearings, gearboxes, turbines) sample continuously at **64,000 samples/sec (64 kHz)**. A single 64 ms diagnostic window produces **4,096 samples**, translating to **8,192 bytes** of uncompressed `int16` sensor data.
-
-The dashboard includes a **64 ms Window Analysis** view (`/windows`) for inspecting configured window dimensions and available representation profiles. It derives duration from each dataset's source metadata; a raw waveform preview appears only when processed window data is available through the backend.
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
@@ -90,9 +90,9 @@ Existing industrial frameworks either:
 
 ### The RepRoute Solution
 
-**RepRoute** reformulates edge-cloud communication as a **heterogeneous representation selection problem** governed by statistical sufficiency:
+**RepRoute** (package `kai`) reformulates edge-cloud communication as a **heterogeneous representation selection problem** governed by statistical sufficiency:
 
-1. **Menu of Diverse Representations (R0–R7):** At every 64 ms window, the edge evaluates uncompressed waveforms, lossless streams, bounded wavelets, envelope-spectral energy bands, time-domain summary statistics, and compact learned latent codes (16 bytes).
+1. **Menu of Diverse Representations (R0–R7, plus opt-in wavelets & R10 log-mel):** At every window, the edge can choose among uncompressed waveforms, lossless streams, bounded wavelets, envelope-spectral energy bands, time-domain summary statistics, and compact learned latent codes (16 bytes).
 2. **Distribution-Free Certificate:** Rather than hoping a compressed representation preserves diagnosis, a cheap probe evaluates a **Conformal Risk Control (CRC)** certificate calibrated on held-out physical bearing units.
 3. **Provable Guarantee:** Under exchangeable units, any policy that stays inside the certified safe set $\mathcal{S}_{\hat{\lambda}}$ satisfies $\mathbb{E}[d_\pi \cdot \mathbb{1}\{\text{certified}\}] \leq \alpha$ ($\alpha = 0.05$): an expected bound per offered window, not per fold and not the rate among certified decisions (`docs/theory/proposition1.md`).
 
@@ -108,8 +108,8 @@ RepRoute fundamentally decouples statistical safety from transmission cost minim
 
 ### Stage 1: Statistical Certification
 For every arriving sensor window $x \in \mathbb{R}^N$:
-- **Compute Lightweight Probe $\phi(x)$:** An ultra-fast, NumPy-only routine extracts 20 temporal and spectral descriptors (RMS, peak-to-peak, kurtosis, crest factor, 8 log-FFT subbands) in under **0.4 ms**.
-- **Sufficiency Predictor $\hat{g}_r(\phi)$:** A fast regression network predicts the empirical probability that representation $r$ will alter the cloud's decision:
+- **Compute Lightweight Probe $\phi(x)$:** An ultra-fast, NumPy-only routine extracts 20 temporal and spectral descriptors (RMS, peak-to-peak, kurtosis, crest factor, 8 log-FFT subbands) in **~0.21 ms** (Paderborn E1).
+- **Sufficiency Predictor $\hat{g}_r(\phi)$:** A lightweight predictor estimates the probability that representation $r$ will alter the cloud's decision:
   $$\hat{g}_r(\phi(x)) \approx \mathbb{P}\left(\hat{y}_r(x) \neq f_{\text{raw}}(x) \mid \phi(x)\right)$$
 - **Conformal Safe Set $\mathcal{S}_{\hat{\lambda}}(x)$:**
   $$\mathcal{S}_{\hat{\lambda}}(x) = \{r_0 \text{ (raw)}\} \cup \left\{ r \in \mathcal{M} : \hat{g}_r(\phi(x)) \leq \hat{\lambda} \right\}$$
@@ -119,13 +119,13 @@ For every arriving sensor window $x \in \mathbb{R}^N$:
 > *Under exchangeable units, for **any** selection policy $\pi$ choosing strictly within $\mathcal{S}_{\hat{\lambda}}(x)$, $\mathbb{E}[d_\pi \cdot \mathbb{1}\{\text{certified}\}] \leq \alpha$: an expected bound per offered window, not per fold and not the rate among certified decisions (`docs/theory/proposition1.md`).*
 
 ### Stage 2: System-State Cost Optimization
-Once the safe set $\mathcal{S}_{\hat{\lambda}}(x)$ is formed, any cost-minimizing policy (Greedy `S1`, Model Predictive Control `S2`, or Contextual Bandits (not built, ADR 0009; any such π must use no calib or test labels)) evaluates the live operational state $z_t = (\hat{B}, \hat{\text{RTT}}, Q_{\text{backlog}}, \rho_{\text{load}}, E_{\text{budget}}, D)$:
+Once the safe set $\mathcal{S}_{\hat{\lambda}}(x)$ is formed, any cost-minimizing policy (Greedy `S1`, Model Predictive Control `S2`, or Cascade) evaluates the live operational state $z_t = (\hat{B}, \hat{\text{RTT}}, Q_{\text{backlog}}, \rho_{\text{load}}, E_{\text{budget}}, D)$:
 
 $$\text{cost}(r \mid z) = p_{\text{byte}} \cdot (S_r + 28) + p_J \cdot E_r + p_{\text{cpu}} \cdot t_{\text{edge}, r} + p_{\text{late}} \cdot \max(0, L_r - D)$$
 
 $$r^* = \arg\min_{r \in \mathcal{S}_{\hat{\lambda}}(x) \cap \text{Feasible}(z)} \text{cost}(r \mid z)$$
 
-Because the certificate guarantees safety for **all** elements in $\mathcal{S}_{\hat{\lambda}}$, the optimizer can be swapped, tuned, or learned via RL (not built, ADR 0009; any such π must use no calib or test labels) **without invalidating the statistical certificate**.
+Because the certificate guarantees safety for **all** elements in $\mathcal{S}_{\hat{\lambda}}$, the optimizer can be swapped **without invalidating the statistical certificate** (provided $\pi$ uses no `calib` or `test` labels).
 
 ### The 4-Tier Degradation Ladder
 
@@ -169,7 +169,7 @@ flowchart TD
     class D_RAW,W_GEN,SPLITS,TRAIN,DTAB,FIT_P,CALIB,BUNDLE lab;
 
     subgraph EDGE["⚡ EDGE RUNTIME (Online · numpy + onnxruntime only · No Torch)"]
-        SENS["64 kHz Sensor Window\n(8,192 Bytes)"] --> PROBE["Lightweight Probe φ(x)\n(20 features · < 0.4 ms)"]
+        SENS["64 kHz Sensor Window\n(8,192 Bytes)"] --> PROBE["Lightweight Probe φ(x)\n(20 features · ~0.21 ms)"]
         PROBE --> PRED["Sufficiency Predictor ĝ_r\n(K Score Vector)"]
         PRED --> CRC["Safe Set Filter S_λ\n(ĝ_r ≤ λ̂)"]
         CRC --> SEL["Cost Selector π\n(Greedy S1 / MPC S2)"]
@@ -178,8 +178,8 @@ flowchart TD
     end
     class SENS,PROBE,PRED,CRC,SEL,ENC,FRAME edge;
 
-    subgraph LINK["📡 NETWORK EMULATION (DES SimPy / Docker Linux NetEm)"]
-        FRAME --> NET["Live Shaper\n[256 kbps - 20 Mbps · 4G Traces]"]
+    subgraph LINK["📡 NETWORK EMULATION (DES SimPy / Docker Linux NetEm / mTLS)"]
+        FRAME --> NET["Live Shaper / Mutual TLS\n[64 kbps - 20 Mbps · 4G Traces]"]
     end
     class NET link;
 
@@ -211,34 +211,35 @@ To eliminate unmeasured communication overhead, every representation uses an ide
 
 ## 📦 Heterogeneous Representation Zoo (R0–R7)
 
-Unlike prior works that compress along a single mathematical axis, RepRoute orchestrates a **heterogeneous spectrum** spanning raw signals, traditional signal processing, and neural bottlenecks:
+RepRoute orchestrates a **heterogeneous spectrum** spanning raw signals, traditional signal processing, and neural bottlenecks:
 
 <div align="center">
+  <img src="assets/charts/representation-sizes.svg" alt="Measured Payload Size per Representation (Paderborn E1)" width="100%"/>
 </div>
 
-| Rep ID | Representation Family | Mathematical Formulation | Payload Size | Edge Compute Cost | Cloud Head Model | Role & Design Objective |
-|:---:|:---|:---|:---:|:---:|:---|:---|
-| **R0** | **Raw Signal** | Unprocessed ADC samples | **8,192 B** | **0.021 ms** | Reference `f_raw` | E1 profile mean payload / encoding time |
-| **R1** | **Lossless Codec** | First-order delta + zstandard | **5,445.75 B** | **0.133 ms** | Reconstruct $\to f_{\text{raw}}$ | E1 profile mean payload / encoding time |
-| **R2a** | **Bounded Wavelet (1%)** | Daubechies `db4` L5 | **4,209.74 B** | **0.431 ms** | Reconstruct $\to f_{\text{raw}}$ | E1 profile mean payload / encoding time |
-| **R2b** | **Bounded Wavelet (5%)** | Daubechies `db4` L5 | **2,200.95 B** | **0.450 ms** | Reconstruct $\to f_{\text{raw}}$ | E1 profile mean payload / encoding time |
-| **R3** | **Spectral Envelope** | Hilbert envelope + band energy | **128 B** | **0.326 ms** | Profiled E1 head | E1 profile mean payload / encoding time |
-| **R4** | **Summary Statistics** | Time moments + spectral entropy | **24 B** | **0.208 ms** | Profiled E1 head | E1 profile mean payload / encoding time |
-| **R5** | **Task-Agnostic AE** | 1D-CNN Convolutional Autoencoder | **32 B** | **0.243 ms** | Profiled E1 head | E1 profile mean payload / encoding time |
-| **R6** | **Supervised Bottleneck** | `f_raw` frontend + learned projection | **16 B** | **0.359 ms** | Profiled E1 head | E1 profile mean payload / encoding time |
-| **R7** | **Discrete Vector Quant** | VQ-VAE discrete codebook indices | **16 B** | **0.237 ms** | Profiled E1 head | E1 profile mean payload / encoding time |
+| Rep ID | Representation Family | Mathematical Formulation | Payload Size | Edge Encode Time | Cloud Head Model | Macro-F1 / Disagreement (E1) |
+|:---:|:---|:---|:---:|:---:|:---|:---:|
+| **R0** | **Raw Signal** | Unprocessed ADC samples | **8,192 B** | **0.021 ms** | Reference `f_raw` | 0.604 / 0.000 |
+| **R1** | **Lossless Codec** | First-order delta + zstandard | **5,445.75 B** | **0.133 ms** | Reconstruct $\to f_{\text{raw}}$ | 0.604 / 0.000 |
+| **R2a** | **Bounded Wavelet (1%)** | Daubechies `db4` L5 | **4,209.74 B** | **0.431 ms** | Reconstruct $\to f_{\text{raw}}$ | 0.604 / 0.005 |
+| **R2b** | **Bounded Wavelet (5%)** | Daubechies `db4` L5 | **2,200.95 B** | **0.450 ms** | Reconstruct $\to f_{\text{raw}}$ | 0.604 / 0.024 |
+| **R3** | **Spectral Envelope** | Hilbert envelope + band energy | **128 B** | **0.326 ms** | Profiled E1 head | 0.521 / 0.381 |
+| **R4** | **Summary Statistics** | Time moments + spectral entropy | **24 B** | **0.208 ms** | Profiled E1 head | 0.469 / 0.448 |
+| **R5** | **Task-Agnostic AE** | 1D-CNN Convolutional Autoencoder | **32 B** | **0.243 ms** | Profiled E1 head | 0.481 / 0.471 |
+| **R6** | **Supervised Bottleneck** | `f_raw` frontend + learned projection | **16 B** | **0.359 ms** | Profiled E1 head | 0.603 / 0.007 ★ |
+| **R7** | **Discrete Vector Quant** | VQ-VAE discrete codebook indices | **16 B** | **0.237 ms** | Profiled E1 head | 0.490 / 0.469 |
 
-These values are the generated `experiments/e1/profile_table.csv` measurements for the Paderborn E1 configuration (15 folds). They are payload bytes, not wire bytes; the frame adds 28 bytes. The implementation registers 13 representations, while E1 contains measured profile rows for 9. The earlier approximate byte and timing figures have been removed because they did not match this artifact. No profile should be assumed to transfer to another dataset.
+> *Values above are measured from `experiments/e1/profile_table.csv` for the Paderborn E1 configuration (15 folds). They are payload bytes, excluding the 28-byte wire frame overhead. The codebase registers 13 representations total (including exploratory `r2c`/`r2d` wavelets and `r10a`/`r10b` audio log-mel), while E1 profiles the 9 core representations.*
 
 ---
 
 ## 🛠 Technical Stack & Tooling
 
-RepRoute enforces rigorous software engineering practices, verifiable type safety, and clean isolation between training and deployment runtimes:
+RepRoute enforces strict type safety and clean isolation between training, deployment, and dashboard runtimes:
 
 <div align="center">
 
-### Core Runtime (Edge-Safe · Pure C/C++ Extensions · Zero Torch)
+### Core Runtime (Edge-Safe · Zero Torch)
 [![NumPy](https://img.shields.io/badge/NumPy-2.5+-013243?style=for-the-badge&logo=numpy&logoColor=white)](https://numpy.org)
 [![ONNX Runtime](https://img.shields.io/badge/ONNX_Runtime-1.31+-005CED?style=for-the-badge&logo=onnx&logoColor=white)](https://onnxruntime.ai)
 [![PyWavelets](https://img.shields.io/badge/PyWavelets-1.10+-008080?style=for-the-badge)](https://pywavelets.readthedocs.io)
@@ -252,9 +253,11 @@ RepRoute enforces rigorous software engineering practices, verifiable type safet
 [![SimPy](https://img.shields.io/badge/SimPy-4.1+-F59E0B?style=for-the-badge)](https://simpy.readthedocs.io)
 [![Hydra](https://img.shields.io/badge/Hydra-1.3+-2563EB?style=for-the-badge)](https://hydra.cc)
 
-### Verification, Emulation & Infrastructure
+### Infrastructure, Security & Research Dashboard
 [![Docker](https://img.shields.io/badge/Docker-24.0+-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://docker.com)
-[![uv](https://img.shields.io/badge/uv-Fast_Package_Manager-7C3AED?style=for-the-badge)](https://github.com/astral-sh/uv)
+[![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
+[![React](https://img.shields.io/badge/React_18-TypeScript-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev)
+[![uv](https://img.shields.io/badge/uv-Package_Manager-7C3AED?style=for-the-badge)](https://github.com/astral-sh/uv)
 [![mypy](https://img.shields.io/badge/mypy-Strict_Type_Check-22C55E?style=for-the-badge)](https://mypy.readthedocs.io)
 [![pytest](https://img.shields.io/badge/pytest-9.0+-0A9EDC?style=for-the-badge&logo=pytest&logoColor=white)](https://pytest.org)
 
@@ -270,61 +273,99 @@ The codebase enforces package isolation through `import-linter`. Any attempt to 
 Validation adheres to a strict **leave-physical-units-out protocol**. Windows from the same physical machine or participant are never mixed across training, calibration, and testing sets.
 
 <div align="center">
+  <img src="assets/charts/dataset-results.svg" alt="Cross-Domain Leave-Units-Out Evaluation" width="100%"/>
 </div>
 
-### Dataset evidence and statistical interpretation
+### Cross-Dataset V0 Calibration Summary ($\alpha = 0.05$)
 
-The previous multi-domain table and hypothesis verdict table in this section combined values that are not supported by the checked-in result sources. Do not quote those rows. `docs/research/results.md` is a generated Paderborn report snapshot (164 root-registry runs), and the preregistered Holm decision rule marks the documented hypotheses as not supported in this snapshot. Transfer experiment reports are separate artifacts and do not replace those Paderborn findings.
+From `docs/research/cross-dataset.md` (exploratory descriptive summary across `e2/results.parquet`) and `docs/research/context-head.md`:
 
-The dataset overview below distinguishes configuration from processing and evaluation. Registry rows can exist without the processed WindowSet NPZ files being present in this checkout.
+| Dataset | Signal & Physical Unit | Folds | Reference Macro-F1 ($f_{\text{raw}}$) | V0 Mean Risk ($\alpha=0.05$) | Registry Rows |
+|:---|:---|:---:|:---:|:---:|:---:|
+| **Paderborn PU** | 64 kHz Vibration (29 Bearings) | 15 | **0.604** | **0.0429** (`-0.0071`) | 164 (root) |
+| **UCI HAR** | 50 Hz Triaxial Accel (30 Users) | 5 | **0.783** | **0.0499** (`-0.0001`) | 28 |
+| **Sleep-EDF** | 100 Hz EEG Fpz-Cz (78 Subjects) | 5 | **0.671** | **0.0365** (`-0.0135`) | 42 |
+| **PTB-XL** | 500 Hz Diagnostic ECG (10,266 Pts) | 5 | **0.673** | **0.0489** (`-0.0011`) | 8 |
+| **Icentia11k** | 250 Hz Single-Lead ECG | 5 | **0.650** | **0.0469** (`-0.0031`) | 29 |
+| **Speech Commands** | 16 kHz Audio (2,492 Speakers) | 5 | **0.920** | **0.0515** (`+0.0015`) | 59 |
+| **HUST** | Bearing Vibration (15 Bearings) | 5 | **0.636** | **0.0777** (`+0.0277`) | 11 |
+| **UORED** | Bearing Vibration (20 Bearings) | 5 | **0.751** | **0.0788** (`+0.0288`) | 8 |
 
-| Dataset | Role | Registry rows in the matching workspace(s) | Configured processed NPZ |
-|:---|:---|---:|:---|
-| Paderborn PU | Primary benchmark | 164 (root registry) | Not present |
-| HAR | Transfer / sanity check | 28 | Not present |
-| HUST | Transfer bearing | 11 | Not present |
-| Sleep-EDF | Transfer EEG | 42 | Not present |
-| PTB-XL | Transfer ECG | 8 | Not present |
-| HMC | Additional sleep-staging dataset | 0 | Not present |
-| Icentia11k | Additional ECG dataset | 29 | Not present |
-| UORED | Transfer bearing | 8 | Not present |
-| Speech Commands | Additional configured transfer dataset | 59 across configured workspaces | Not present |
+*Note: `docs/research/results.md` is the generated Paderborn report snapshot (172 runs in latest report; 355 total rows across root + `transfer/*` workspaces). Processed WindowSet `.npz` files are external and not committed to git.*
 
-`pu16k.yaml` shares dataset ID `pu-v1`; it describes a Paderborn window-size study and is not counted as another dataset. The 355 rows shown by the dashboard comprise 164 in `experiments/registry.parquet` and 191 across separate `transfer/*/experiments/registry.parquet` workspaces. The research report's 164 is the root Paderborn snapshot, not a count of all transfer registries. See each result source and artifact provenance before interpreting a metric.
+<details>
+<summary>📋 <b>View Pre-Registered Research Hypotheses Audit (Paderborn PU, H1–H7)</b></summary>
+<br/>
+
+The following hypotheses were formally frozen on **10 Oct 2026** prior to evaluation. Under the strict pre-registered rule (threshold met **and** Holm–Bonferroni rejection across the family), failed hypotheses remain documented:
+
+| ID | Hypothesis Statement | Pre-Registered Metric Threshold | Observed Result | Verdict |
+|:---:|:---|:---|:---:|:---:|
+| **H1** | Diversity: Oracle utilizes multiple representations | $\geq 3$ representations in $\geq 10\%$ cells | R6 chosen in 99.5% of cells | ❌ Not supported |
+| **H2a** | Certificate: Held-out safe-set risk controlled in expectation | Mean risk $\leq \alpha$ + Holm rejection | Mean risk 0.0429 ($\alpha=0.05$); non-inferiority $p=0.0507$ | ❌ Not supported |
+| **H2b** | PAC Bound: LTT single-threshold holds in $\geq 90\%$ folds | Fold coverage $\geq 90\%$ | 11 / 15 folds at $\alpha=0.05$ | ❌ Not supported |
+| **H3** | Adaptation: Kai beats best-single baseline cost by $\geq 20\%$ | Cost reduction $\geq 20\%$ vs B4 | Kai costs more (defers when R6 excluded) | ❌ Not supported |
+| **H4** | Encode Cost: Edge compute shifts optimal selection | $\geq 15\%$ cell choices shift under load | Shift in 0.2% of cells | ❌ Not supported |
+| **H5** | Heterogeneity: Mixed menu beats single-family controllers | Cost reduction $\geq 10\%$ vs single family | +5.8% on PU; **+21.0% on Sleep-EDF** | ❌ Not supported (PU) |
+| **H6** | Regime Theory: Closed-form break-even matches measurements | Predicted bandwidth within $\pm 20\%$ | Noise exceeded limits | ❌ Not supported |
+| **H7** | Sim-to-Real: Simulator matches real socket runtime | p50 latency gap $\leq 10\%$, agreement $\geq 85\%$ | Agreement 100%; loopback gap 11.6% (stale), Docker 1.0% | ❌ Not supported (stale) |
+
+</details>
 
 ---
 
-## ⚡ Edge Runtime vs. Cloud Server
+## ⚡ Edge Runtime, Cloud Server & Raspberry Pi 4
 
-RepRoute distributes functional roles between constrained edge microprocessors (e.g., Raspberry Pi, ARM Cortex) and scalable cloud compute:
+RepRoute distributes functional roles between constrained edge hardware (tested on **Raspberry Pi 4** over **mutual TLS**, ADR 0035) and an asynchronous cloud server:
 
 ```
 ┌────────────────────────────────────────────────────────┐      ┌────────────────────────────────────────────────────────┐
 │                   EDGE RUNTIME NODE                    │      │                  CLOUD INFERENCE NODE                  │
 │                                                        │      │                                                        │
-│  • Continuous Sensor Sampling (int16 FIFO buffer)      │      │  • AsyncIO TCP Non-Blocking Wire Server               │
-│  • Probe Feature Extraction (Pure NumPy, < 0.4 ms)     │ ───► │  • 28-Byte Frame Unpacking & CRC32 Verification        │
-│  • Conformal Risk Threshold Evaluation (ĝ_r ≤ λ̂)       │  TCP │  • Dynamic Contract Hash Validation (Bundle Check)     │
+│  • Continuous Sensor Sampling (int16 FIFO buffer)      │      │  • AsyncIO TCP / mTLS Non-Blocking Wire Server         │
+│  • Probe Feature Extraction (Pure NumPy, ~0.21 ms)     │ ───► │  • 28-Byte Frame Unpacking & CRC32 Verification        │
+│  • Conformal Risk Threshold Evaluation (ĝ_r ≤ λ̂)       │ mTLS │  • Dynamic Contract Hash & Peer CN Validation          │
 │  • Cost Optimization & Degradation Ladder Dispatch     │ Wire │  • Specialized Head Inference Zoo (ONNX + LightGBM)    │
 │  • Zero Dependency on PyTorch / SciPy / Pandas         │ ◄─── │  • Real-Time Diagnostic Fault Classification           │
-│  • Total Decision Overhead: ~0.407 ms                  │ Tele │  • Audit Loop: Inverse Probability Feedback for ACI    │
+│  • Decision Overhead (Laptop E1): ~0.407 ms            │ Tele │  • Audit Loop: Inverse Probability Feedback for ACI    │
 └────────────────────────────────────────────────────────┘      └────────────────────────────────────────────────────────┘
 ```
+
+### Real Hardware Validation (Raspberry Pi 4, Dec 2026 — Exploratory)
+
+Product-readiness testing (`experiments/pi/2026-12-10/`, `experiments/load/2026-12-10/`) validated the edge–cloud runtime over **mutual TLS (mTLS)** on a Raspberry Pi 4:
+- **Endurance Soak (0.71 h & 2.13 h):** 500/500 HAR windows delivered with **0 disconnects** once Wi-Fi power saving was disabled (`p50 = 17.0 ms`, `p95 = 23.5 ms`, edge RSS ~90 MB, Pi temp 29.7–33.6 °C).
+- **Fault Recovery:** Passed all 4 fault injections (cloud kill 10 s, Pi Wi-Fi drop 20 s, Pi reboot, cloud late start), resuming within 19–51 s.
+- **mTLS Overhead:** Negligible latency delta vs. plain TCP (`74.7 ms` TLS vs `74.1 ms` plain).
+- **Cloud Load Scalability:** Tested up to $K = 32$ concurrent edges on loopback (`1,593.2 windows/s`, `100%` delivered, `p95 = 1.7 ms`, 15.4% of one core, `0` errors).
+- **H7 on Pi:** Representation selection agreement was **1.00 (100%)** across all rates (256k, 1M, 5M), while latency failed the strict 10% gap rule due to unmodeled Wi-Fi jitter (3.6–6.1 ms residual).
 
 ---
 
 ## 🌐 Network Emulation & Simulation Suite
 
-RepRoute guarantees reproducibility across physical networks through a three-tiered emulation infrastructure:
+RepRoute evaluates network behavior across a three-tiered emulation infrastructure:
 
 1. **Discrete-Event Simulator (DES - SimPy):** Simulates coupled FIFO edge CPU queues, uplink packet transmission, and cloud inference across **1,296 distinct scenario cells**:
-   - 12 Channel Traces (Static 64 kbps–20 Mbps + Real 4G cellular logs)
+   - 12 Channel Traces (Static 64 kbps–20 Mbps + measured 4G cellular logs + Markov bursty)
    - 4 Latency Deadlines ($D \in \{50, 100, 250, 1000\}$ ms)
    - 3 Edge CPU Throttling Loads ($\rho \in \{0.0, 0.5, 0.8\}$)
    - 3 Sensor Node Densities ($S \in \{1, 8, 32\}$ channels)
    - 3 Risk Budgets ($\alpha \in \{0.02, 0.05, 0.10\}$)
-2. **Docker Linux NetEm Kernel Shaping:** Live testing inside Docker containers with `tc qdisc` kernel token-bucket shapers validating packet loss, jitter, and delay.
-3. **Hardware Sim-to-Real Agreement (H7):** H7 not supported: the worst p50 gap was 11.6 % over loopback; Docker (E7d) gave 1.0 %, descriptive. Both runs are stale until rerun.
+2. **Docker Linux NetEm Kernel Shaping:** Live testing inside Docker containers with `tc qdisc` kernel token-bucket shapers validating packet loss, jitter, and delay (`make docker-loop`).
+3. **Egress Shaping on Raspberry Pi 4:** Tested at 64 kbps, 256 kbps, 1 Mbps, 4 Mbps, and bursty lossy profiles with 100/100 delivery.
+
+---
+
+## 🖥 Research Dashboard (Read-Only)
+
+The `backend/` (FastAPI) and `frontend/` (React + TypeScript + Vite) directories provide a read-only research dashboard for inspecting registries, E1 profiles, E2/E3 results, live Pi streams (`/api/live`), Sleep-EDF night replays, and bandwidth what-if analyses.
+
+### One-Command Launch
+```bash
+make demo
+```
+*(Starts FastAPI on `:8000` and Vite UI on `:5173`. First run requires network for `uv` and `cd frontend && npm ci`. Run `make demo-replay` first if `experiments/demo/` is missing.)*
 
 ---
 
@@ -333,54 +374,33 @@ RepRoute guarantees reproducibility across physical networks through a three-tie
 ```
 RepRoute/
 ├── src/kai/
-│   ├── contracts/          # Protocol definitions, wire framing (28B), schemas
-│   │   ├── frame.py        # Frame pack/unpack routines, CRC32 checks
-│   │   ├── schemas.py      # Pydantic data schemas: Prices, State, Bundles
-│   │   └── representation.py # ContractHash & BaseRepresentation protocol
-│   ├── certify/            # Conformal Risk Control & statistical testing
-│   │   ├── crc.py          # Distribution-free CRC calibration algorithms
-│   │   ├── ltt.py          # Learn-Then-Test high-probability bound (V1)
-│   │   ├── aci.py          # Adaptive Conformal Inference online drift loop
-│   │   ├── probe.py        # 20 cheap temporal/spectral probe features
-│   │   └── predictor.py    # Sufficiency predictor ĝ_r inference engine
-│   ├── select/             # Cost-aware optimization & decision dispatch
-│   │   ├── cost.py         # Multi-objective physical cost model
-│   │   ├── policies.py     # S0 (static), S1 (greedy), S2 (MPC), Oracle
-│   │   ├── baselines.py    # B1–B14 academic benchmark baselines
-│   │   └── base.py         # 4-tier degradation ladder runtime
-│   ├── reps/               # Heterogeneous representation modules (R0–R10)
-│   │   ├── classical.py    # Raw, Lossless (zstd), Wavelet (db4), Summary
-│   │   ├── latent.py       # ONNX AE (R5), Bottleneck (R6), VQ-VAE (R7)
-│   │   └── registry.py     # Menu ordering & dynamic registration
-│   ├── edge/               # Production edge daemon (numpy + onnxruntime)
-│   │   └── runtime.py      # Edge loop: sensor -> probe -> select -> tx
-│   ├── cloud/              # Asynchronous cloud diagnostic server
-│   │   ├── server.py       # AsyncIO TCP socket listener
-│   │   └── heads.py        # Head zoo manager for ONNX & LightGBM
-│   ├── link/               # Network emulation & DES simulator
-│   │   ├── des.py          # SimPy discrete-event simulation kernel
-│   │   └── traces.py       # Cellular trace playback & Markov generators
-│   ├── data/               # Data loaders & leakage-free unit partitioners
-│   │   ├── pu.py           # Paderborn University bearing pipeline
-│   │   └── splits.py       # Leave-bearings-out split generators
-│   └── analysis/           # Statistical analysis, CIs & visualization
-├── configs/                # Hydra hierarchical YAML configuration trees
-│   ├── dataset/            # Paderborn, HAR, Sleep-EDF, PTB-XL
-│   ├── profile/            # Cost presets: metered, battery, gateway
-│   └── scenario/           # Full factorial 1,296-cell simulation grids
-├── docker/                 # Containerized edge-cloud testing environments
-│   ├── edge.Dockerfile     # Minimal edge image (numpy + onnxruntime)
-│   ├── cloud.Dockerfile    # Cloud server inference image
-│   └── compose.yaml        # Multi-node network emulation topology
-├── experiments/            # Raw JSON summaries & Parquet evaluation tables
-├── assets/                 # SVGs, architecture diagrams, charts & banners
-├── docs/                   # Full academic documentation & ADR logs
-│   ├── adr/                # 28 Architecture Decision Records
-│   ├── research/           # Hypotheses, results, model search audits
-│   └── theory/             # Formal proofs (Proposition 1) & limitations
-├── Makefile                # One-command shortcuts for all pipelines
-├── pyproject.toml          # Locked dependency declarations (PEP 621)
-└── uv.lock                 # Cryptographically pinned lockfile
+│   ├── contracts/          # Protocol definitions, 28B wire framing, schemas
+│   ├── certify/            # CRC, LTT, ACI, drift monitor, probe & predictor
+│   ├── select/             # Cost model, S0/S1/S2/Cascade/Oracle, B1–B14 baselines
+│   ├── reps/               # Heterogeneous representations (R0–R10) & registry
+│   ├── tasks/              # f_raw models, cloud heads, fold training pipeline
+│   ├── edge/               # Edge runtime daemon (numpy + onnxruntime only)
+│   ├── cloud/              # AsyncIO TCP / mTLS server & HeadZoo
+│   ├── link/               # SimPy DES kernel, traces & framing
+│   ├── data/               # Dataset loaders & leave-units-out splitters
+│   ├── profile/            # Timing harness & memory profiler
+│   ├── bench/              # Experiments E1–E10 & run registry
+│   └── analysis/           # BCa / block-bootstrap stats, phase theory & plots
+├── backend/                # Read-only FastAPI research dashboard API
+├── frontend/               # React + TypeScript + Vite dashboard UI + Playwright e2e
+├── deploy/                 # Systemd service units & installer for Cloud & Pi 4
+├── configs/                # Hydra YAML configs (datasets, presets, scenario grids)
+├── docker/                 # Edge/Cloud/Lab Dockerfiles + compose.yaml + tc netem
+├── scripts/                # Bootstrap, download, prepare, Pi setup, soak & report tools
+├── experiments/            # Summary JSONs, Parquet results, Pi soak & load logs
+├── transfer/               # Separate workspaces for HAR, Sleep-EDF, PTB-XL, etc.
+├── assets/                 # SVG banners, diagrams, charts & screenshots
+├── docs/                   # ADRs (0001–0035+), theory proofs, research reports
+├── status.md               # Concise project progress & status report
+├── PRD.md                  # Full Product & Research Requirements Document
+├── CHANGELOG.md            # Version & milestone history
+├── Makefile                # One-command shortcuts for all workflows
+└── pyproject.toml          # Locked dependency declarations (uv)
 ```
 
 ---
@@ -389,35 +409,29 @@ RepRoute/
 
 ### Prerequisites
 - Linux, macOS, or Windows WSL2 (Ubuntu 24.04 recommended)
-- Python 3.12 (`uv` automatically fetches and isolates the correct interpreter)
+- Python 3.12 (`uv` automatically manages the isolated interpreter)
 
-### 1. Environment Setup (One Command)
-RepRoute uses Astral's `uv` for reproducible, locked dependency resolution:
-
+### 1. Environment Setup
 ```bash
-# Clone the repository
 git clone https://github.com/PRATHVI9607/RepRoute.git
 cd RepRoute
 
 # Bootstrap locked CPU-only laboratory environment
 scripts/bootstrap.sh
 
-# Alternatively, for CUDA 13.0 GPU training:
+# Or for CUDA 13.0 GPU training:
 KAI_TORCH=gpu scripts/bootstrap.sh
 ```
 
-### 2. Verify Environment & Quality Gates
-Execute the comprehensive test and linting battery:
-
+### 2. Verify Quality Gates
 ```bash
-# Runs Ruff lint, strict Mypy type-checking, and Pytest coverage gates
+# Runs Ruff lint, strict Mypy type-checking, import-linter, and Pytest coverage gates
 make check
 ```
 
 ### 3. Run Synthetic End-to-End Pipeline
-Verify the entire system end-to-end on synthetic vibration fixtures in ~5 minutes:
-
 ```bash
+# Full pipeline on a synthetic dataset (~5 minutes)
 make mini-paper
 ```
 
@@ -425,41 +439,34 @@ make mini-paper
 
 ## 🔁 Reproducing Academic Artifacts
 
-All figures, tables, and metrics presented in the research paper regenerate automatically from clean data:
-
 ```bash
-# Step 1: Download Paderborn archives (~5 GB) and format splits
+# Step 1: Download Paderborn archives (~5 GB) + 4G traces and build splits
 make data
 
-# Step 2: Train all models and export Disagreement Table (5 folds)
+# Step 2: Train models and export Disagreement Table (5 folds)
 make folds FOLDS=5
 
-# Step 3: Run full experiment grid (E1–E8, E10) and generate report
+# Step 3: Run full experiment grid (E1–E8, E10) and regenerate docs/research/results.md
 make paper-artifacts
 ```
 
-### Inspect Single Experiments
-Override scenario parameters dynamically via Hydra:
+> ⚠️ Always use `uv run --no-sync …`. A plain `uv run` may re-sync and swap the CPU/GPU torch build.
 
+### Raspberry Pi 4 & Cloud Service Shortcuts
 ```bash
-# Evaluate battery-powered sensor profile over bursty network
-uv run --no-sync kai exp e3 scenario=mini profile=battery_node
-```
-
-### Run Live Network Loopback
-Spin up the cloud server and stream edge replay packets through a token-bucket pacer:
-
-```bash
-# Terminal 1: Start Cloud Diagnostic Daemon
-uv run --no-sync kai cloud artifacts/bundles/latest_bundle/
-
-# Terminal 2: Start Edge Runtime with 1.0 Mbps link shaping
-uv run --no-sync kai edge artifacts/bundles/latest_bundle/ data/processed/replay.npz --shape-bps 1000000
+make pi-up      # Install & start cloud service + remote kai-edge on Pi 4
+make pi-status  # Check service status, temperature & throttling flags
+make pi-logs    # Follow both cloud & edge journals
+make pi-down    # Stop edge & cloud services
 ```
 
 ---
 
+## 🖼 Academic Phase Deck Preview
 
+<div align="center">
+  <img src="assets/screenshots/slide_deck_overview.png" alt="RepRoute Academic Slide Deck Overview" width="95%"/>
+</div>
 
 ---
 
@@ -469,16 +476,16 @@ uv run --no-sync kai edge artifacts/bundles/latest_bundle/ data/processed/replay
 
 | Phase | Milestone Description | Target Subsystem | Status |
 |:---:|:---|:---|:---:|
-| **v1.0** | Core Representation Zoo (R0–R7) + Protocol Specification | `kai.reps`, `kai.contracts` | ✅ **Completed** |
-| **v1.1** | Distribution-Free Conformal Risk Control Calibration | `kai.certify.crc` | ✅ **Completed** |
+| **v1.0** | Core Representation Zoo (R0–R7) + Wire Protocol | `kai.reps`, `kai.contracts` | ✅ **Completed** |
+| **v1.1** | Conformal Risk Control (V0/V1/V2) & ACI Calibration | `kai.certify` | ✅ **Completed** |
 | **v1.2** | Select-then-Encode Edge Runtime (NumPy + ONNX) | `kai.edge` | ✅ **Completed** |
-| **v1.3** | Discrete-Event Simulator (1,296 Scenarios) & NetEm Loop | `kai.link.des` | ✅ **Completed** |
-| **v1.4** | Multi-Domain Validation (run on 6+ datasets; most hypotheses not supported, see results reports) | `kai.data` | ⚠️ *Partial* |
-| **v2.0** | Cascade Safe Set Formulation (built, ADR 0011; refuses ACI by design) | `kai.certify.aci` | ⚠️ *Partial* |
-| **v2.1** | Physical Raspberry Pi 5 Deployment & Benchmarking | Hardware Lab | 🔄 *In Progress* |
-| **v2.2** | Hardware Power Rail Calibration (USB Power Meter) | Physical Energy | 🔄 *In Progress* |
-| **v2.3** | Multi-Sensor Array Synchronization & Spatial Aggregation | Industrial Edge | ⏳ *Planned* |
-| **v2.4** | Zero-Knowledge Representation Leakage Defenses | `kai.bench.e10` | ⏳ *Planned* |
+| **v1.3** | DES Simulator (1,296 Cells) & Docker NetEm Loop | `kai.link.des`, `docker/` | ✅ **Completed** |
+| **v1.4** | Multi-Domain Transfer (8 Datasets, Leave-Units-Out) | `kai.data`, `transfer/` | ✅ **Completed** |
+| **v2.0** | Read-Only Research Dashboard (FastAPI + React) | `backend/`, `frontend/` | ✅ **Completed** |
+| **v2.1** | Raspberry Pi 4 Hardware Deployment + Mutual TLS | `deploy/`, `scripts/pi/` | ✅ **Completed** |
+| **v2.2** | Physical Energy Measurement (USB Power Meter) | Hardware Lab | 🔄 *In Progress* |
+| **v2.3** | HMC Pre-Registration Freeze & SHHS Full Run | `docs/research/` | 🔄 *In Progress* |
+| **v2.4** | Multi-Sensor Array Sync & Zero-Knowledge Defenses | Industrial Edge | ⏳ *Planned* |
 
 </div>
 
@@ -486,22 +493,18 @@ uv run --no-sync kai edge artifacts/bundles/latest_bundle/ data/processed/replay
 
 ## 🔬 Research Contributions & Integrity
 
-### Core Scientific Contributions
-1. **The Certify-then-Optimize Decoupling:** Proving that statistical risk certificates over arbitrary representation sets remain invariant to the choice of downstream selection policy.
-2. **Select-then-Encode System Efficiency:** Charging probe, prediction, selection, and encoding overhead directly to the latency budget, ensuring runtime honesty.
-3. **Leakage-Safe Partitioning Protocol:** Establishing that predictive maintenance models must be validated strictly across unseen physical units, exposing the severe data leakage prevalent in traditional random-split literature.
-4. **Kai-Bench Artifact:** Providing a fully reproducible benchmark suite supporting trace-driven link emulation, reproducible seeds, and push-button artifact regeneration.
+1. **Certify-then-Optimize Decoupling:** Proving that statistical risk certificates over arbitrary representation sets remain invariant to downstream cost-aware policy choices.
+2. **Select-then-Encode System Efficiency:** Charging probe, prediction, selection, and encoding overhead directly to the latency budget.
+3. **Leakage-Safe Partitioning Protocol:** Enforcing strict leave-physical-units-out splits, exposing inflation caused by random-window splitting.
+4. **Honest Reporting:** All pre-registered hypotheses (including negative/failed outcomes on Paderborn) are preserved in `docs/research/hypotheses.md` and `docs/research/results.md`.
 
 ---
 
 ## ⚖️ Data Governance & Licensing
 
-### Dataset Licensing
-- **Paderborn University Bearing Dataset:** Released under **CC BY-NC 4.0** (Non-Commercial Academic Use). Derived models and weights inherit this restriction.
-- **4G Throughput Traces (Raca et al., ACM MMSys 2018):** Released under **CC BY 4.0**.
-
-### Project Licensing
-*Notice: The repository source code and runtime framework are made available for non-commercial academic research and reproducibility verification.*
+- **Paderborn University Bearing Dataset:** **CC BY-NC 4.0** (Non-Commercial Academic Use). Derived models inherit this restriction.
+- **4G Throughput Traces (Raca et al., ACM MMSys 2018):** **CC BY 4.0**.
+- **Project Source:** Available for non-commercial academic research and reproducibility verification.
 
 ---
 
@@ -512,57 +515,6 @@ uv run --no-sync kai edge artifacts/bundles/latest_bundle/ data/processed/replay
 
 `Maintainer: PRATHVI9607` • `Project: Kai / RepRoute v2.0`
 
-[Report Bug](https://github.com/PRATHVI9607/RepRoute/issues) • [Request Feature](https://github.com/PRATHVI9607/RepRoute/issues) • [Read PRD](PRD.md)
+[Project Status](status.md) • [Report Bug](https://github.com/PRATHVI9607/RepRoute/issues) • [Read PRD](PRD.md)
 
 </div>
-
-## Research Dashboard (Read-only)
-
-The `backend/` and `frontend/` directories add a read-only research dashboard to this repository. FastAPI reads repository registries, experiment summaries, profile CSV files, selected Parquet results and dataset configuration. The React + TypeScript + Vite client calls that API; it does not generate research metrics or replace the research algorithms.
-
-### Run locally
-
-Start the API in one terminal (Python 3.12 recommended):
-
-```powershell
-cd backend
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-$env:REPROUTE_REPO_ROOT = (Resolve-Path ..).Path
-# Set KAI_WORK only when experiment outputs live outside this repository.
-uvicorn app.main:app --reload --port 8000
-```
-
-Start the frontend in another terminal:
-
-```powershell
-cd frontend
-npm install
-npm run dev
-```
-
-Open `http://localhost:5173`. The API base defaults to `http://localhost:8000/api`; set `VITE_API_BASE_URL` before starting Vite to use another API URL. API documentation is served at `http://localhost:8000/docs`.
-
-### One command
-
-`make demo` starts the API (`:8000`) and the UI (`:5173`); Ctrl+C stops both. The first run needs the network: `uv` fetches FastAPI and Uvicorn into its cache, and the UI needs `cd frontend && npm ci` once. Open `http://localhost:5173`: the Live Demo page also shows the Sleep-EDF night replay and the link-speed what-if, and **Before / After** lists the exploratory macro-F1 gains and losses. Run `make demo-replay` first if `experiments/demo/` is missing, then `KAI_WORK=transfer/sleepedf uv run --no-sync python scripts/demo_night.py`. Setting `REPLAY_TOKEN` (and `REPLAY_IN`, `REPLAY_OUT`) also starts the local SHHS replay service on `:8765`; see `docs/shhs-prototype-testing.md`.
-
-### Dashboard routes
-
-The dashboard routes cover the research overview, datasets and models, 64 ms window analysis, representation profiles, certification, selection costs, network/system evaluation, experiments and hypotheses, decision inspection, and research artifacts. Global search opens with Ctrl+K (or ⌘K) and queries live API results for datasets, experiments, run IDs, representations, policies, artifacts, and hypotheses. Experiment comparison reports compatibility fields and numeric differences. Decision Inspector stays unavailable unless a validated per-window decision log is present.
-
-### Data and metric provenance
-
-The dashboards read the registered representation menu and E1 profile CSV, E2 summary and fold-level results Parquet, E3 policy aggregates, E7/E7d runtime summaries, experiment registries and the documented hypothesis/results files. Metric definitions and units are mapped in [PHASE_2_METRICS.md](docs/dashboard/PHASE_2_METRICS.md). E1 contains 9 profile rows for 13 registered menu entries. E1 profile values are Paderborn-specific and do not transfer to another dataset. E3 policy `bytes` are wire bytes including the source frame overhead; representation profile `size_mean_bytes` remains payload-only. Energy fields are modelled estimates. E2 does not contain conditional certified risk or certified coverage, so those values remain unavailable. Experiment file presence and modification time are not scientific validation.
-
-### Known limitations
-
-- Browser-to-live-API integration requires the Python backend dependencies and any external `KAI_WORK` artifacts used by the research setup.
-- The repository contains fold-level E2 safe-set metrics but no per-representation membership or per-window decision logs; those analyses remain unavailable.
-- Dataset NPZ files can be external or absent, so dataset class distributions may not be populated in a checkout.
-- This checkout has nine configured dataset IDs, no readable configured processed WindowSet NPZ files, and eight dataset groups with evaluation registries. The PU 16k config shares `pu-v1` and is treated as a window-size variant, not another dataset.
-- The dashboard's current 355 registry rows comprise 164 root Paderborn rows plus 191 transfer rows from distinct workspaces. The generated `docs/research/results.md` header reports its 164-row Paderborn snapshot; it is not a transfer-inclusive total. Registry params are empty in this snapshot, so dataset labels can be resolved only from workspace provenance and run policy is shown as “Not recorded”.
-- E1 profile generation time is not recorded. The UI reports freshness as unknown instead of substituting artifact mtime.
-- Some figures and results are exploratory, stale, or invalidated as documented in `docs/research/results.md`; the dashboard preserves those source interpretations rather than elevating artifact presence into a validity claim.
-- From `backend/`, install test dependencies with `pip install -r requirements-dev.txt` and run `python -m pytest tests`. Frontend checks use `npm test` and `npm run build` from `frontend/`.
