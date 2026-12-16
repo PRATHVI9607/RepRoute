@@ -93,3 +93,7 @@ transfer/shhs/data/
 
 # mutmut work dir
 mutants/
+
+# local tool state (brainstorm server, tokens)
+.superpowers/
+core.[0-9]*
