@@ -42,7 +42,7 @@ export function LiveSlice() {
   const [config, setConfig] = useState<BenchConfig | null>(null)
   const [serviceError, setServiceError] = useState('')
   const [connecting, setConnecting] = useState(false)
-  const [unit, setUnit] = useState('')
+  const [unit, setUnit] = useState<number | null>(null)
   const [alpha, setAlpha] = useState(0.05)
   const [shapeBps, setShapeBps] = useState(1000000)
   const [count, setCount] = useState(20)
@@ -67,7 +67,7 @@ export function LiveSlice() {
       const next = await benchApi.config(value)
       if (!alive.current) return
       setConfig(next)
-      setUnit(next.units[0] ?? '')
+      setUnit(next.units[0] ?? null)
       setAlpha(next.alphas[0] ?? 0.05)
       setShapeBps(next.link_rates_bps[0] ?? 1000000)
       setCount(next.counts[0] ?? 20)
@@ -89,7 +89,7 @@ export function LiveSlice() {
     setRunError('')
     setStatus({ state: 'queued' })
     try {
-      let next = await benchApi.start(value, { unit, alpha, shape_bps: shapeBps, count })
+      let next = await benchApi.start(value, { unit: unit ?? 0, alpha, shape_bps: shapeBps, count })
       if (!alive.current) return
       setStatus(next)
       for (let attempt = 0; attempt < 240 && (next.state === 'queued' || next.state === 'running'); attempt += 1) {
@@ -150,8 +150,8 @@ export function LiveSlice() {
       <p className="bench-live-note">{config.notice}</p>
       <div className="bench-controls">
         <label>Test unit
-          <select value={unit} onChange={event => setUnit(event.target.value)}>
-            {config.units.map(value => <option key={value} value={value}>{value}</option>)}
+          <select value={unit ?? ''} onChange={event => setUnit(Number(event.target.value))}>
+            {config.units.map(value => <option key={value} value={value}>Unit {value + 1}</option>)}
           </select>
         </label>
         <label>Risk budget α
@@ -170,8 +170,8 @@ export function LiveSlice() {
           </select>
         </label>
       </div>
-      <p className="bench-controls-help">Risk budget α is the allowed rate of extra unsafe choices. Link speed is the simulated connection capacity; slower links make timing tighter. Window count sets how many real windows from the chosen unit are replayed.</p>
-      <button type="button" className="bench-button" disabled={runningState || !unit} onClick={() => void run()}>
+      <p className="bench-controls-help">Risk budget α: the target for the expected rate of certified decisions that differ from the raw model (over many units, not per window). Link speed is the simulated connection capacity; slower links make timing tighter. Window count sets how many real windows from the chosen unit are replayed.</p>
+      <button type="button" className="bench-button" disabled={runningState || unit === null} onClick={() => void run()}>
         {runningState ? 'Replay running…' : 'Run real replay'}
       </button>
       {status.state === 'failed' && <p className="bench-run-error">{status.error ?? runError ?? 'Local replay failed.'}</p>}
@@ -182,13 +182,13 @@ export function LiveSlice() {
       <div className="bench-result-metrics">
         <div className="bench-result-metric"><span>Bytes sent</span><strong>{formatInt(summary.total_wire_bytes)} B</strong></div>
         <div className="bench-result-metric"><span>Sending every window would take</span><strong>{formatInt(summary.raw_wire_bytes_total)} B</strong></div>
-        <div className="bench-result-metric"><span>Fewer bytes sent</span><strong>{summary.bytes_saved_pct != null ? `${summary.bytes_saved_pct.toFixed(1)}%` : '—'}</strong></div>
+        <div className="bench-result-metric"><span>Fewer bytes sent (of {summary.bytes_saved_n_delivered ?? '—'} delivered windows)</span><strong>{summary.bytes_saved_pct != null ? `${summary.bytes_saved_pct.toFixed(1)}%` : '—'}</strong></div>
         <div className="bench-result-metric"><span>Windows delivered</span><strong>{summary.delivered_windows ?? '—'}/{summary.n_windows ?? '—'}</strong></div>
-        <div className="bench-result-metric"><span>Same decision as raw head</span><strong>{summary.decision_agreement_pct != null ? `${Math.round(summary.decision_agreement_pct)}%` : '—'}</strong></div>
+        <div className="bench-result-metric"><span>Same decision as raw head (of {summary.decision_count ?? '—'} compared)</span><strong>{summary.decision_agreement_pct != null ? `${Math.round(summary.decision_agreement_pct)}%` : '—'}</strong></div>
         <div className="bench-result-metric"><span>Late windows</span><strong>{summary.late_windows ?? '—'}</strong></div>
       </div>
       <div className="bench-result-explain">
-        <p>Unit <b>{summary.unit ?? unit}</b> with risk budget <b>α = {formatPercent(summary.alpha ?? alpha)}</b> over <b>{formatLink(summary.link_bps ?? shapeBps)}</b>: the runtime chose the representation the link and risk budget allowed for each window, and every selected frame was compared with sending the full raw window.</p>
+        <p>Unit <b>{(summary.unit_index ?? unit ?? 0) + 1}</b> with risk budget <b>α = {formatPercent(summary.alpha ?? alpha)}</b> over <b>{formatLink(summary.link_bps ?? shapeBps)}</b>: the runtime chose the representation the link and risk budget allowed for each window, and every selected frame was compared with sending the full raw window.</p>
         {summary.representations && <p className="bench-reps">Representations chosen: {Object.entries(summary.representations).map(([rep, n]) => `${repLabel(rep)} × ${n}`).join(' · ')}</p>}
         <p className="bench-result-caveat">{summary.notice ?? 'Accelerated functional replay of recorded windows; not a certified statistical result.'} Outcomes vary by slice, unit and run, and this short replay does not replace the committed evidence above.</p>
       </div>

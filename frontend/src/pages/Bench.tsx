@@ -48,7 +48,7 @@ export function Bench() {
         <div className="bench-meaning-card">
           <span className="bench-meaning-tag">Lower cost</span>
           <h3>Less metered traffic to pay for</h3>
-          <p>On the pre-registered SHHS evaluation, certified selection reduced total cost versus the best single representation family. The live slice lets you see the same byte-saving mechanism on real bearing windows.</p>
+          <p>On the pre-registered SHHS evaluation, certified selection reduced total cost versus the best single representation family. The live slice shows the byte-saving mechanism on real bearing windows; the pre-registered Paderborn cost hypothesis (H3) was not supported.</p>
         </div>
       </div>
       <p className="bench-claim-note">Claims are scoped to the evidence shown: SHHS is confirmatory only for its pre-registered family, while Sleep-EDF, device and live slices are exploratory. Failed or unsupported checks remain visible above.</p>

@@ -46,7 +46,7 @@
 
     <text x="46" y="350" font-family="'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">Paderborn PU</text>
     <text x="46" y="366" font-family="monospace" font-size="9.5" fill="#38BDF8" text-anchor="middle">Vibration (29 Bearings)</text>
-    <text x="46" y="382" font-family="monospace" font-size="9" fill="#94A3B8" text-anchor="middle">11/15 V0 · 14/15 Casc.</text>
+    <text x="46" y="382" font-family="monospace" font-size="9" fill="#94A3B8" text-anchor="middle">11/15 V0 · 14/15 Casc.*</text>
   </g>
   <g transform="translate(315, 0)">
     <rect x="0" y="144.9" width="42" height="180.1" rx="4" fill="url(#barF1)"/>
@@ -57,7 +57,7 @@
 
     <text x="46" y="350" font-family="'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">UCI HAR</text>
     <text x="46" y="366" font-family="monospace" font-size="9.5" fill="#38BDF8" text-anchor="middle">Accel. (30 Users)</text>
-    <text x="46" y="382" font-family="monospace" font-size="9" fill="#94A3B8" text-anchor="middle">3/5 V0 · 5/5 Casc.</text>
+    <text x="46" y="382" font-family="monospace" font-size="9" fill="#94A3B8" text-anchor="middle">2/5 V0 · 5/5 Casc.*</text>
   </g>
   <g transform="translate(505, 0)">
     <rect x="0" y="170.7" width="42" height="154.3" rx="4" fill="url(#barF1)"/>
@@ -68,7 +68,7 @@
 
     <text x="46" y="350" font-family="'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">Sleep-EDF</text>
     <text x="46" y="366" font-family="monospace" font-size="9.5" fill="#38BDF8" text-anchor="middle">EEG (78 Subjects)</text>
-    <text x="46" y="382" font-family="monospace" font-size="9" fill="#94A3B8" text-anchor="middle">4/5 V0 · 4/5 Casc.</text>
+    <text x="46" y="382" font-family="monospace" font-size="9" fill="#94A3B8" text-anchor="middle">4/5 V0 · 5/5 Casc.*</text>
   </g>
   <g transform="translate(695, 0)">
     <rect x="0" y="170.2" width="42" height="154.8" rx="4" fill="url(#barF1)"/>
@@ -79,6 +79,7 @@
 
     <text x="46" y="350" font-family="'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">PTB-XL</text>
     <text x="46" y="366" font-family="monospace" font-size="9.5" fill="#38BDF8" text-anchor="middle">ECG (10,266 Patients)</text>
-    <text x="46" y="382" font-family="monospace" font-size="9" fill="#94A3B8" text-anchor="middle">4/5 V0 · 5/5 Casc.</text>
+    <text x="46" y="382" font-family="monospace" font-size="9" fill="#94A3B8" text-anchor="middle">4/5 V0 · 5/5 Casc.*</text>
   </g>
+  <text x="40" y="406" font-family="monospace" font-size="9" fill="#94A3B8">* cascade counts are exploratory (added after seeing results)</text>
 </svg>

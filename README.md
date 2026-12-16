@@ -125,7 +125,7 @@ $$\text{cost}(r \mid z) = p_{\text{byte}} \cdot (S_r + 28) + p_J \cdot E_r + p_{
 
 $$r^* = \arg\min_{r \in \mathcal{S}_{\hat{\lambda}}(x) \cap \text{Feasible}(z)} \text{cost}(r \mid z)$$
 
-Because the certificate guarantees safety for **all** elements in $\mathcal{S}_{\hat{\lambda}}$, the optimizer can be swapped **without invalidating the statistical certificate** (provided $\pi$ uses no `calib` or `test` labels).
+For any selector choosing inside $\mathcal{S}_{\hat{\lambda}}$ whose state never depends on $d_r$, the expected rate of certified decisions that disagree with $f_{\text{raw}}$ is $\leq \alpha$, under exchangeable units (Prop. 1). The certificate covers certified decisions only; deadline misses are SLO events.
 
 ### The 4-Tier Degradation Ladder
 
@@ -220,7 +220,7 @@ RepRoute orchestrates a **heterogeneous spectrum** spanning raw signals, traditi
 | Rep ID | Representation Family | Mathematical Formulation | Payload Size | Edge Encode Time | Cloud Head Model | Macro-F1 / Disagreement (E1) |
 |:---:|:---|:---|:---:|:---:|:---|:---:|
 | **R0** | **Raw Signal** | Unprocessed ADC samples | **8,192 B** | **0.021 ms** | Reference `f_raw` | 0.604 / 0.000 |
-| **R1** | **Lossless Codec** | First-order delta + zstandard | **5,445.75 B** | **0.133 ms** | Reconstruct $\to f_{\text{raw}}$ | 0.604 / 0.000 |
+| **R1** | **Lossless Codec** | First-order delta + zstandard | **5.45e+03 B** | **0.133 ms** | Reconstruct $\to f_{\text{raw}}$ | 0.604 / 0.000 |
 | **R2a** | **Bounded Wavelet (1%)** | Daubechies `db4` L5 | **4,209.74 B** | **0.431 ms** | Reconstruct $\to f_{\text{raw}}$ | 0.604 / 0.005 |
 | **R2b** | **Bounded Wavelet (5%)** | Daubechies `db4` L5 | **2,200.95 B** | **0.450 ms** | Reconstruct $\to f_{\text{raw}}$ | 0.604 / 0.024 |
 | **R3** | **Spectral Envelope** | Hilbert envelope + band energy | **128 B** | **0.326 ms** | Profiled E1 head | 0.521 / 0.381 |
@@ -280,18 +280,18 @@ Validation adheres to a strict **leave-physical-units-out protocol**. Windows fr
 
 From `docs/research/cross-dataset.md` (exploratory descriptive summary across `e2/results.parquet`) and `docs/research/context-head.md`:
 
-| Dataset | Signal & Physical Unit | Folds | Reference Macro-F1 ($f_{\text{raw}}$) | V0 Mean Risk ($\alpha=0.05$) | Registry Rows |
-|:---|:---|:---:|:---:|:---:|:---:|
-| **Paderborn PU** | 64 kHz Vibration (29 Bearings) | 15 | **0.604** | **0.0429** (`-0.0071`) | 164 (root) |
-| **UCI HAR** | 50 Hz Triaxial Accel (30 Users) | 5 | **0.783** | **0.0499** (`-0.0001`) | 28 |
-| **Sleep-EDF** | 100 Hz EEG Fpz-Cz (78 Subjects) | 5 | **0.671** | **0.0365** (`-0.0135`) | 42 |
-| **PTB-XL** | 500 Hz Diagnostic ECG (10,266 Pts) | 5 | **0.673** | **0.0489** (`-0.0011`) | 8 |
-| **Icentia11k** | 250 Hz Single-Lead ECG | 5 | **0.650** | **0.0469** (`-0.0031`) | 29 |
-| **Speech Commands** | 16 kHz Audio (2,492 Speakers) | 5 | **0.920** | **0.0515** (`+0.0015`) | 59 |
-| **HUST** | Bearing Vibration (15 Bearings) | 5 | **0.636** | **0.0777** (`+0.0277`) | 11 |
-| **UORED** | Bearing Vibration (20 Bearings) | 5 | **0.751** | **0.0788** (`+0.0288`) | 8 |
+| Dataset | Signal & Physical Unit | Folds | Reference Macro-F1 ($f_{\text{raw}}$) | V0 Mean Risk ($\alpha=0.05$) |
+|:---|:---|:---:|:---:|:---:|
+| **Paderborn PU** | 64 kHz Vibration (29 Bearings) | 15 | **0.604** | **0.0429** (`-0.0071`) |
+| **UCI HAR** | 50 Hz Triaxial Accel (30 Users) | 5 | **0.783** | **0.0499** (`-0.0001`) |
+| **Sleep-EDF** | 100 Hz EEG Fpz-Cz (78 Subjects) | 5 | **0.671** | **0.0365** (`-0.0135`) |
+| **PTB-XL** | 500 Hz Diagnostic ECG (10,266 Pts) | 5 | **0.673** | **0.0489** (`-0.0011`) |
+| **Icentia11k** | 250 Hz Single-Lead ECG | 5 | **0.650** | **0.0469** (`-0.0031`) |
+| **Speech Commands** | 16 kHz Audio (2,492 Speakers) | 5 | **0.917** | **0.0515** (`+0.0015`) |
+| **HUST** | Bearing Vibration (15 Bearings) | 5 | **0.636** | **0.0777** (`+0.0277`) |
+| **UORED** | Bearing Vibration (20 Bearings) | 5 | **0.751** | **0.0788** (`+0.0288`) |
 
-*Note: `docs/research/results.md` is the generated Paderborn report snapshot (172 runs in latest report; 355 total rows across root + `transfer/*` workspaces). Processed WindowSet `.npz` files are external and not committed to git.*
+*Note: HUST and UORED mean risk exceeds α; per-fold values are descriptive (`docs/research/cross-dataset.md`). `docs/research/results.md` is the generated Paderborn report. Processed WindowSet `.npz` files are external and not committed to git.*
 
 <details>
 <summary>📋 <b>View Pre-Registered Research Hypotheses Audit (Paderborn PU, H1–H7)</b></summary>
@@ -301,14 +301,14 @@ The following hypotheses were formally frozen on **10 Oct 2026** prior to evalua
 
 | ID | Hypothesis Statement | Pre-Registered Metric Threshold | Observed Result | Verdict |
 |:---:|:---|:---|:---:|:---:|
-| **H1** | Diversity: Oracle utilizes multiple representations | $\geq 3$ representations in $\geq 10\%$ cells | R6 chosen in 99.5% of cells | ❌ Not supported |
-| **H2a** | Certificate: Held-out safe-set risk controlled in expectation | Mean risk $\leq \alpha$ + Holm rejection | Mean risk 0.0429 ($\alpha=0.05$); non-inferiority $p=0.0507$ | ❌ Not supported |
+| **H1** | Diversity: Oracle utilizes multiple representations | $\geq 3$ representations in $\geq 10\%$ cells | 1 representation $\geq 10\%$ (need $\geq 3$); r6 100% | ❌ Not supported |
+| **H2a** | Certificate: Held-out safe-set risk controlled in expectation | Mean risk $\leq \alpha$ + Holm rejection | Mean risk 0.0429 ($\alpha=0.05$); pre-registered $p=0.24$ (Holm $p=1$). Non-inferiority $p=0.0507$ is exploratory (ADR 0022) | ❌ Not supported |
 | **H2b** | PAC Bound: LTT single-threshold holds in $\geq 90\%$ folds | Fold coverage $\geq 90\%$ | 11 / 15 folds at $\alpha=0.05$ | ❌ Not supported |
-| **H3** | Adaptation: Kai beats best-single baseline cost by $\geq 20\%$ | Cost reduction $\geq 20\%$ vs B4 | Kai costs more (defers when R6 excluded) | ❌ Not supported |
-| **H4** | Encode Cost: Edge compute shifts optimal selection | $\geq 15\%$ cell choices shift under load | Shift in 0.2% of cells | ❌ Not supported |
-| **H5** | Heterogeneity: Mixed menu beats single-family controllers | Cost reduction $\geq 10\%$ vs single family | +5.8% on PU; **+21.0% on Sleep-EDF** | ❌ Not supported (PU) |
-| **H6** | Regime Theory: Closed-form break-even matches measurements | Predicted bandwidth within $\pm 20\%$ | Noise exceeded limits | ❌ Not supported |
-| **H7** | Sim-to-Real: Simulator matches real socket runtime | p50 latency gap $\leq 10\%$, agreement $\geq 85\%$ | Agreement 100%; loopback gap 11.6% (stale), Docker 1.0% | ❌ Not supported (stale) |
+| **H3** | Adaptation: Kai beats best-single baseline cost by $\geq 20\%$ | Cost reduction $\geq 20\%$ vs B4 | $-336.1\%$, CI $[-510.7\%, -233.0\%]$ | ❌ Not supported |
+| **H4** | Encode Cost: Edge compute shifts optimal selection | $\geq 15\%$ cell choices shift under load | Shift in 0.0% of cells (laptop), 0.4% (×8 edge) | ❌ Not supported |
+| **H5** | Heterogeneity: Mixed menu beats single-family controllers | Cost reduction $\geq 10\%$ vs single family | +5.9% on PU; +20.4% on Sleep-EDF | ❌ Not supported (PU); supported within the Sleep-EDF family (verdicts per dataset; Holm is within one dataset) |
+| **H6** | Regime Theory: Closed-form break-even matches measurements | Predicted bandwidth within $\pm 20\%$ | 2 predicted, 19 measured, 0 matched | ❌ Not supported |
+| **H7** | Sim-to-Real: Simulator matches real socket runtime | p50 latency gap $\leq 10\%$, agreement $\geq 85\%$ | Agreement 100%; loopback gap 6.0%, threshold met | ❌ Not supported (no replication unit; enters Holm with $p=1$) |
 
 </details>
 
@@ -334,7 +334,8 @@ RepRoute distributes functional roles between constrained edge hardware (tested 
 ### Real Hardware Validation (Raspberry Pi 4, Dec 2026 — Exploratory)
 
 Product-readiness testing (`experiments/pi/2026-12-10/`, `experiments/load/2026-12-10/`) validated the edge–cloud runtime over **mutual TLS (mTLS)** on a Raspberry Pi 4:
-- **Endurance Soak (0.71 h & 2.13 h):** 500/500 HAR windows delivered with **0 disconnects** once Wi-Fi power saving was disabled (`p50 = 17.0 ms`, `p95 = 23.5 ms`, edge RSS ~90 MB, Pi temp 29.7–33.6 °C).
+- **Endurance Soak (two short runs, not proof):** 0.71 h run (power saving off): 500/500 HAR windows, 0 disconnects, 2 deadline misses (`p50 = 17.0 ms`, `p95 = 23.5 ms`, 29.7–33.6 °C). 2.13 h run (defaults): 500/500 delivered, `p50` up to 124.2 ms, up to 113 deadline misses, 30.1–40.4 °C, edge RSS max 90 MB.
+- **Simulator vs Pi (exploratory):** the H7 latency rule failed in all three Pi runs (`experiments/pi/2026-12-10/README.md`).
 - **Fault Recovery:** Passed all 4 fault injections (cloud kill 10 s, Pi Wi-Fi drop 20 s, Pi reboot, cloud late start), resuming within 19–51 s.
 - **mTLS Overhead:** Negligible latency delta vs. plain TCP (`74.7 ms` TLS vs `74.1 ms` plain).
 - **Cloud Load Scalability:** Tested up to $K = 32$ concurrent edges on loopback (`1,593.2 windows/s`, `100%` delivered, `p95 = 1.7 ms`, 15.4% of one core, `0` errors).
@@ -366,6 +367,8 @@ The `backend/` (FastAPI) and `frontend/` (React + TypeScript + Vite) directories
 make demo
 ```
 *(Starts FastAPI on `:8000` and Vite UI on `:5173`. First run requires network for `uv` and `cd frontend && npm ci`. Run `make demo-replay` first if `experiments/demo/` is missing.)*
+
+Live edge-to-cloud stream in two terminals or on two laptops: `make demo-pack`, then `make demo-cloud` and `make demo-edge` (see [docs/DEMO.md](docs/DEMO.md)).
 
 ---
 
@@ -493,7 +496,7 @@ make pi-down    # Stop edge & cloud services
 
 ## 🔬 Research Contributions & Integrity
 
-1. **Certify-then-Optimize Decoupling:** Proving that statistical risk certificates over arbitrary representation sets remain invariant to downstream cost-aware policy choices.
+1. **Certify-then-Optimize Decoupling:** The expected-risk bound of Prop. 1 holds for any $d_r$-independent policy inside $\mathcal{S}_{\hat{\lambda}}$.
 2. **Select-then-Encode System Efficiency:** Charging probe, prediction, selection, and encoding overhead directly to the latency budget.
 3. **Leakage-Safe Partitioning Protocol:** Enforcing strict leave-physical-units-out splits, exposing inflation caused by random-window splitting.
 4. **Honest Reporting:** All pre-registered hypotheses (including negative/failed outcomes on Paderborn) are preserved in `docs/research/hypotheses.md` and `docs/research/results.md`.

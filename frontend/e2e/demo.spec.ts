@@ -5,7 +5,7 @@ const API = 'http://127.0.0.1:8765/api'
 
 test('demo page shows KPI numbers that come from the API', async ({ page, request }) => {
   const errors = watchErrors(page)
-  await page.goto('/')
+  await page.goto('/demo')
   await expect(page.getByRole('heading', { name: 'Send less, keep the decision' })).toBeVisible()
   const delta = await (await request.get(`${API}/delta-results`)).json()
   const shhs = delta.datasets.find((d: { dataset: string }) => d.dataset === 'shhs').summary
@@ -22,7 +22,7 @@ test('demo page shows KPI numbers that come from the API', async ({ page, reques
 })
 
 test('play advances the replay and pause stops it', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/demo')
   const position = page.getByTestId('replay-position')
   await expect(position).toHaveAttribute('data-index', '0')
   await page.getByRole('button', { name: 'Play replay' }).click()
@@ -35,7 +35,7 @@ test('play advances the replay and pause stops it', async ({ page }) => {
 })
 
 test('switching policy changes the held-label line', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/demo')
   await page.getByLabel('Scrub through the night').fill('239')
   const held = page.getByTestId('held-line')
   const changes = async (label: RegExp) => {

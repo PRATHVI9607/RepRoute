@@ -53,7 +53,7 @@ const evidence: BenchEvidence = {
 const config: BenchConfig = {
   dataset_id: 'pu-v1',
   bundle_id: '801b7bb6c1a9',
-  units: ['K004', 'KA07'],
+  units: [0, 1],
   alphas: [0.02, 0.05, 0.1],
   link_rates_bps: [64000, 256000, 1000000],
   counts: [10, 20, 30],
@@ -67,7 +67,7 @@ const completed: BenchRunStatus = {
   summary: {
     dataset: 'pu-v1',
     bundle_id: '801b7bb6c1a9',
-    unit: 'KA07',
+    unit_index: 1, bytes_saved_n_delivered: 20,
     alpha: 0.02,
     link_bps: 256000,
     n_windows: 20,

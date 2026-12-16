@@ -487,6 +487,8 @@ def test_bench_evidence_exposes_committed_shhs_results(work) -> None:
     assert cost["value"] == "31.3%"
     assert "30.1" in cost["detail"]
     assert "33.9" in cost["detail"]
+    assert "S-H3′ not supported" in shhs["summary"]
+    assert "S-H6 supported" in shhs["summary"]
     assert "docs/research/results-shhs.md" in shhs["sources"]
     assert "transfer/shhs/experiments/e5/summary.json" in shhs["sources"]
     assert shhs_metrics["Cost on a slow edge (vs B4 and raw edge)"]["value"] == "not supported"
@@ -524,7 +526,10 @@ def test_bench_evidence_exposes_exploratory_sleep_and_device_results(work) -> No
     assert device_metrics["Fault recovery"]["value"] == "4/4 pass"
     assert "19.1" in device_metrics["Fault recovery"]["detail"]
     assert "51.0" in device_metrics["Fault recovery"]["detail"]
-    assert "74.7" in device_metrics["mTLS vs plain TCP"]["detail"]
+    tls = device_metrics["mTLS vs plain TCP"]
+    assert "74.7" in tls["value"]
+    assert "143.6" in tls["detail"]
+    assert "overhead" not in json.dumps(tls)
     assert device_metrics["Simulator latency check"]["value"] == "not met"
     assert "0.323" in device_metrics["Simulator latency check"]["detail"]
     assert device_metrics["Cloud load at K=32"]["value"] == "1,593 windows/s"

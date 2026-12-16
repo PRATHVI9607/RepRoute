@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hmac
 import json
+import logging
 import os
 import subprocess
 import sys
@@ -20,10 +21,12 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from scripts import bench_replay
 
+logger = logging.getLogger(__name__)
+
 SUMMARY_KEYS = (
     "dataset",
     "bundle_id",
-    "unit",
+    "unit_index",
     "alpha",
     "link_bps",
     "period_ms",
@@ -34,6 +37,7 @@ SUMMARY_KEYS = (
     "total_wire_bytes",
     "raw_wire_bytes_per_window",
     "raw_wire_bytes_total",
+    "bytes_saved_n_delivered",
     "bytes_saved_pct",
     "decision_count",
     "disagreement_count",
@@ -59,7 +63,7 @@ ROW_KEYS = (
 class RunRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    unit: str = Field(min_length=1, max_length=32)
+    unit: int = Field(ge=0, le=100000)
     alpha: float = Field(gt=0, lt=1, allow_inf_nan=False)
     shape_bps: float = Field(gt=0, allow_inf_nan=False)
     count: int = Field(ge=1, le=max(bench_replay.COUNTS))
@@ -76,8 +80,8 @@ def _worker(dataset: Path, bundle: Path, out: Path, body: RunRequest) -> dict[st
         str(bundle),
         "--out",
         str(out),
-        "--unit",
-        body.unit,
+        "--unit-index",
+        str(body.unit),
         "--alpha",
         str(body.alpha),
         "--shape-bps",
@@ -89,6 +93,8 @@ def _worker(dataset: Path, bundle: Path, out: Path, body: RunRequest) -> dict[st
     ]
     result = subprocess.run(command, capture_output=True, check=False, timeout=120)
     if result.returncode:
+        stderr = result.stderr.decode(errors="replace")[-2000:]
+        logger.error("bench_replay failed (rc=%s): %s", result.returncode, stderr)
         raise RuntimeError("Replay failed; verify local artifacts")
     summary_path = out / "summary.json"
     rows_path = out / "windows.jsonl"
@@ -115,9 +121,9 @@ def _sanitize(summary: dict[str, Any], rows: list[dict[str, Any]]) -> tuple[dict
     for row in rows[:1000]:
         projected = {key: row[key] for key in ROW_KEYS if key in row}
         if "safe" in projected:
-            projected["safe"] = [
-                str(item) for item in projected["safe"] if isinstance(item, str)
-            ][:32]
+            projected["safe"] = [str(item) for item in projected["safe"] if isinstance(item, str)][
+                :32
+            ]
         safe_rows.append(projected)
     return safe_summary, safe_rows
 

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { watchErrors } from './helpers'
 
-const pages = ['/', '/results', '/live', '/shhs-replay', '/bench', '/overview', '/datasets', '/windows', '/representations', '/certification', '/selection', '/network', '/experiments', '/decision', '/artifacts']
+const pages = ['/', '/live', '/demo', '/bench', '/shhs-replay', '/certification', '/results', '/selection', '/network', '/experiments', '/datasets', '/windows', '/representations', '/decision', '/artifacts']
 
 for (const path of pages) {
   test(`page ${path} renders without console errors`, async ({ page }) => {
@@ -20,5 +20,7 @@ test('nav reaches every page from the sidebar', async ({ page }) => {
   await expect(links.first()).toBeVisible()
   expect(await links.count()).toBe(pages.length)
   await links.nth(1).click()
-  await expect(page).toHaveURL(/\/results$/)
+  await expect(page).toHaveURL(/\/live$/)
+  await page.goto('/overview')
+  await expect(page).toHaveURL(/\/$/)
 })

@@ -152,6 +152,15 @@ class CloudServer:
                 await writer.wait_closed()
 
 
+def echo_line(event: TelemetryEvent, payload_bytes: int, peer: str) -> str:
+    """One terminal line per decided frame: who sent it, which representation, how big."""
+    window_id, rep_id, decision, _, _, cloud_ms = event
+    return (
+        f"{peer:>21}  window {window_id:>6}  {rep_id:<14} {payload_bytes:>6} B  "
+        f"class {decision}  cloud {cloud_ms:6.2f} ms"
+    )
+
+
 def _keepalive(writer: asyncio.StreamWriter, idle_s: int = 30, interval_s: int = 10) -> None:
     """TCP keepalive: a peer that vanished (Wi-Fi drop) frees its task in ~idle + 3 intervals."""
     sock = writer.get_extra_info("socket")
@@ -180,6 +189,7 @@ async def serve(
     telemetry_out: Path | None = None,
     ssl_context: ssl.SSLContext | None = None,
     allow_plain: bool = False,
+    echo: bool = False,
 ) -> None:
     if ssl_context is None and not allow_plain and not _is_loopback(host):
         raise ValueError(
@@ -211,6 +221,16 @@ async def serve(
 
         on_record = _on_record
 
+    if echo:  # one line per decided frame, for watching a live demo in the terminal
+        to_file = on_record
+
+        def _echo(event: TelemetryEvent, payload_bytes: int, peer: str) -> None:
+            print(echo_line(event, payload_bytes, peer), flush=True)
+            if to_file is not None:
+                to_file(event, payload_bytes, peer)
+
+        on_record = _echo
+
     server = CloudServer(HeadZoo(bundle_dir), on_record=on_record)
     try:
         async with await asyncio.start_server(
@@ -229,10 +249,11 @@ def main(
     telemetry_out: Path | None = None,
     tls_dir: Path | None = None,
     allow_plain: bool = False,
+    echo: bool = False,
 ) -> None:
     """Run the cloud server for one calibration bundle (mutual TLS when `tls_dir` is given)."""
     ctx = server_context(*load_dir(tls_dir, "cloud")) if tls_dir else None
-    asyncio.run(serve(bundle, host, port, telemetry_out, ctx, allow_plain))
+    asyncio.run(serve(bundle, host, port, telemetry_out, ctx, allow_plain, echo))
 
 
 if __name__ == "__main__":

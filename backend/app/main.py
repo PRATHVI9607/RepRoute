@@ -42,9 +42,9 @@ app = FastAPI(
 )
 origins = [
     origin.strip()
-    for origin in __import__("os").environ.get(
-        "REPROUTE_CORS_ORIGINS", "http://localhost:5173"
-    ).split(",")
+    for origin in __import__("os")
+    .environ.get("REPROUTE_CORS_ORIGINS", "http://localhost:5173")
+    .split(",")
     if origin.strip()
 ]
 app.add_middleware(
@@ -61,7 +61,11 @@ def registry_rows() -> tuple[list[dict[str, Any]], list[str]]:
 
 def summary_path(experiment: str, dataset: str | None = None) -> Path:
     workspace = resolve_dataset_workspace(dataset, experiment) if dataset else None
-    relative = (Path("transfer") / workspace / "experiments" / experiment / "summary.json") if workspace else Path("experiments") / experiment / "summary.json"
+    relative = (
+        (Path("transfer") / workspace / "experiments" / experiment / "summary.json")
+        if workspace
+        else Path("experiments") / experiment / "summary.json"
+    )
     path = repo.safe_path(repo.DATA_ROOT, relative)
     if path is None:
         raise HTTPException(422, detail="Artifact path contains an invalid traversal.")
@@ -81,7 +85,10 @@ def resolve_dataset_workspace(dataset: str | None, experiment: str) -> str | Non
             if candidate not in candidates:
                 candidates.append(candidate)
     for candidate in candidates:
-        path = repo.safe_path(repo.DATA_ROOT, Path("transfer") / candidate / "experiments" / experiment / "summary.json")
+        path = repo.safe_path(
+            repo.DATA_ROOT,
+            Path("transfer") / candidate / "experiments" / experiment / "summary.json",
+        )
         if path and path.is_file():
             return candidate
     return candidates[0]
@@ -123,9 +130,7 @@ def split_manifests(dataset_id: str) -> list[dict[str, Any]]:
         folds = manifest.get("folds")
         if not isinstance(folds, list):
             continue
-        repeat_counts = Counter(
-            str(fold.get("repeat")) for fold in folds if isinstance(fold, dict)
-        )
+        repeat_counts = Counter(str(fold.get("repeat")) for fold in folds if isinstance(fold, dict))
         result.append(
             {
                 "path": repo.display_path(path),
@@ -136,9 +141,7 @@ def split_manifests(dataset_id: str) -> list[dict[str, Any]]:
                 "folds_per_repeat": sorted(set(repeat_counts.values())),
                 "unit_counts_per_partition": {
                     partition: [
-                        len(fold.get(partition, []))
-                        for fold in folds
-                        if isinstance(fold, dict)
+                        len(fold.get(partition, [])) for fold in folds if isinstance(fold, dict)
                     ]
                     for partition in ("train", "ptrain", "calib", "test")
                 },
@@ -213,12 +216,22 @@ def loader_metadata(stem: str) -> tuple[float | None, int | None]:
             left, right = number(node.left), number(node.right)
             if left is None or right is None:
                 return None
-            if isinstance(node.op, ast.Add): return left + right
-            if isinstance(node.op, ast.Sub): return left - right
-            if isinstance(node.op, ast.Mult): return left * right
-            if isinstance(node.op, ast.Div): return left / right if right else None
-            if isinstance(node.op, ast.FloorDiv): return left // right if right else None
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "int" and node.args:
+            if isinstance(node.op, ast.Add):
+                return left + right
+            if isinstance(node.op, ast.Sub):
+                return left - right
+            if isinstance(node.op, ast.Mult):
+                return left * right
+            if isinstance(node.op, ast.Div):
+                return left / right if right else None
+            if isinstance(node.op, ast.FloorDiv):
+                return left // right if right else None
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "int"
+            and node.args
+        ):
             value = number(node.args[0])
             return int(value) if value is not None else None
         return None
@@ -230,7 +243,11 @@ def loader_metadata(stem: str) -> tuple[float | None, int | None]:
             resolved = number(value) if value else None
             if len(targets) == 1 and isinstance(targets[0], ast.Name) and resolved is not None:
                 values[targets[0].id] = resolved
-            elif len(targets) == 1 and isinstance(targets[0], (ast.Tuple, ast.List)) and isinstance(value, (ast.Tuple, ast.List)):
+            elif (
+                len(targets) == 1
+                and isinstance(targets[0], (ast.Tuple, ast.List))
+                and isinstance(value, (ast.Tuple, ast.List))
+            ):
                 for target, element in zip(targets[0].elts, value.elts):
                     resolved_element = number(element)
                     if isinstance(target, ast.Name) and resolved_element is not None:
@@ -239,7 +256,16 @@ def loader_metadata(stem: str) -> tuple[float | None, int | None]:
     window = None
     for node in tree.body:
         if isinstance(node, ast.FunctionDef) and node.name == "build_windowset":
-            defaults = dict(zip([arg.arg for arg in node.args.args[-len(node.args.defaults):]], node.args.defaults)) if node.args.defaults else {}
+            defaults = (
+                dict(
+                    zip(
+                        [arg.arg for arg in node.args.args[-len(node.args.defaults) :]],
+                        node.args.defaults,
+                    )
+                )
+                if node.args.defaults
+                else {}
+            )
             if "window_n" in defaults:
                 resolved = number(defaults["window_n"])
                 window = int(resolved) if resolved is not None else None
@@ -283,8 +309,12 @@ def datasets() -> list[DatasetRecord]:
         # Keep each physical manifest once even when several configuration variants share an ID.
         dedup_splits = {str(item.get("path")): item for item in split_records}
         stems_for_source = [path.stem for path, _ in variants if path.stem != "pu16k"]
-        metadata_stems = ["speechcmd" if stem == "speechcmd_w2v" else stem for stem in stems_for_source]
-        rates, windows = zip(*(loader_metadata(stem) for stem in metadata_stems)) if metadata_stems else ((), ())
+        metadata_stems = [
+            "speechcmd" if stem == "speechcmd_w2v" else stem for stem in stems_for_source
+        ]
+        rates, windows = (
+            zip(*(loader_metadata(stem) for stem in metadata_stems)) if metadata_stems else ((), ())
+        )
         unique_rates = {value for value in rates if value is not None}
         unique_windows = {value for value in windows if value is not None}
         configured_window = next(iter(unique_windows)) if len(unique_windows) == 1 else None
@@ -292,7 +322,13 @@ def datasets() -> list[DatasetRecord]:
             configured_window = None
         window_variants = []
         for variant_path, _variant_config in variants:
-            source_stem = "pu" if variant_path.stem == "pu16k" else "speechcmd" if variant_path.stem == "speechcmd_w2v" else variant_path.stem
+            source_stem = (
+                "pu"
+                if variant_path.stem == "pu16k"
+                else "speechcmd"
+                if variant_path.stem == "speechcmd_w2v"
+                else variant_path.stem
+            )
             _rate, window_size = loader_metadata(source_stem)
             source_note = "dataset loader default"
             if variant_path.stem == "pu16k":
@@ -304,7 +340,9 @@ def datasets() -> list[DatasetRecord]:
                         source_note = "preparation command documented in pu16k.yaml"
                 except OSError:
                     pass
-            window_variants.append({"variant": variant_path.stem, "window_samples": window_size, "source": source_note})
+            window_variants.append(
+                {"variant": variant_path.stem, "window_samples": window_size, "source": source_note}
+            )
         # The root registry belongs to the primary PU benchmark; transfer registries remain isolated.
         compatible_count = len(matched)
         evaluated = compatible_count > 0
@@ -317,7 +355,8 @@ def datasets() -> list[DatasetRecord]:
                 workspace_root = repo.DATA_ROOT / "transfer" / workspace / "experiments"
             if workspace_root.is_dir():
                 available_experiments.update(
-                    child.name for child in workspace_root.iterdir()
+                    child.name
+                    for child in workspace_root.iterdir()
                     if child.is_dir() and (child / "summary.json").is_file()
                 )
         result.append(
@@ -343,7 +382,11 @@ def datasets() -> list[DatasetRecord]:
                 window_variants=window_variants,
                 available_experiments=sorted(available_experiments),
                 configured_status="configured",
-                processed_status="processed" if data["available"] and data["window_count"] is not None else "present, unreadable" if data["available"] else "not present",
+                processed_status="processed"
+                if data["available"] and data["window_count"] is not None
+                else "present, unreadable"
+                if data["available"]
+                else "not present",
                 evaluated_status="evaluated" if evaluated else "not evaluated",
                 compatible_experiment_runs=compatible_count,
             )
@@ -378,7 +421,9 @@ def processed_data(config: dict[str, Any], stem: str) -> dict[str, Any]:
                 "available": True,
                 "path": repo.display_path(path),
                 "window_count": len(labels),
-                "class_distribution": {str(key): count for key, count in sorted(distribution.items())},
+                "class_distribution": {
+                    str(key): count for key, count in sorted(distribution.items())
+                },
                 "dataset_id": str(archive["dataset_id"].item()),
                 "sample_rate_hz": float(archive["sample_rate_hz"].item()),
                 "window_samples": int(archive["x"].shape[1]),
@@ -410,7 +455,11 @@ def load_profile_rows(dataset: str | None) -> tuple[list[dict[str, Any]] | None,
             return rows, candidate, candidate.with_name("summary.json")
         if candidate:
             return None, candidate, candidate.with_name("summary.json")
-        return None, repo.DATA_ROOT / "experiments/e1/profile_table.csv", repo.DATA_ROOT / "experiments/e1/summary.json"
+        return (
+            None,
+            repo.DATA_ROOT / "experiments/e1/profile_table.csv",
+            repo.DATA_ROOT / "experiments/e1/summary.json",
+        )
     path = repo.DATA_ROOT / "experiments/e1/profile_table.csv"
     rows, _ = repo.csv_records(path)
     return rows, path, path.with_name("summary.json")
@@ -433,7 +482,9 @@ def representations(dataset: str | None = None) -> RepresentationDashboard:
                 profile_available=row is not None,
                 payload_mean_bytes=size,
                 payload_q95_bytes=row.get("size_q95_bytes") if row else None,
-                wire_mean_bytes=(size + framing) if size is not None and framing is not None else None,
+                wire_mean_bytes=(size + framing)
+                if size is not None and framing is not None
+                else None,
                 compression_ratio=(raw_payload / size) if raw_payload and size else None,
                 encode_ms=row.get("t_enc_ms") if row else None,
                 encode_q95_ms=row.get("t_enc_q95_ms") if row else None,
@@ -450,7 +501,9 @@ def representations(dataset: str | None = None) -> RepresentationDashboard:
         dataset=dataset,
         framing_overhead_bytes=framing,
         profile_status="available" if profile_rows is not None else "unavailable",
-        profile_reason=None if profile_rows is not None else "Not available in the current experiment artifacts.",
+        profile_reason=None
+        if profile_rows is not None
+        else "Not available in the current experiment artifacts.",
         profile_source=repo.display_path(path) if profile_rows is not None else None,
         experiment="e1",
         fold_count=summary.get("n_folds") if isinstance(summary.get("n_folds"), int) else None,
@@ -488,15 +541,26 @@ def certification_records(summary: dict[str, Any]) -> list[dict[str, Any]]:
     return sorted(methods, key=lambda row: (row["alpha"], row["method"]))
 
 
-def safe_set_result_rows(summary_file: Path) -> tuple[list[dict[str, Any]], str, str | None, str | None]:
+def safe_set_result_rows(
+    summary_file: Path,
+) -> tuple[list[dict[str, Any]], str, str | None, str | None]:
     path = summary_file.with_name("results.parquet")
     rows, error = repo.parquet_records(path)
     if rows is None:
         return [], "unavailable", error, repo.display_path(path)
     keys = (
-        "fold", "alpha", "variant", "risk", "risk_worst_policy",
-        "risk_greedy_policy", "risk_unit_mean", "safe_set_size",
-        "non_raw_available", "bytes_vs_raw", "n_calib", "n_test",
+        "fold",
+        "alpha",
+        "variant",
+        "risk",
+        "risk_worst_policy",
+        "risk_greedy_policy",
+        "risk_unit_mean",
+        "safe_set_size",
+        "non_raw_available",
+        "bytes_vs_raw",
+        "n_calib",
+        "n_test",
     )
     normalized = [
         {key: row.get(key) for key in keys if key in row}
@@ -504,7 +568,12 @@ def safe_set_result_rows(summary_file: Path) -> tuple[list[dict[str, Any]], str,
         if "safe_set_size" in row or "risk_worst_policy" in row
     ]
     if not normalized:
-        return [], "unavailable", "Result table has no fold-level safe-set metrics.", repo.display_path(path)
+        return (
+            [],
+            "unavailable",
+            "Result table has no fold-level safe-set metrics.",
+            repo.display_path(path),
+        )
     return normalized, "available", None, repo.display_path(path)
 
 
@@ -635,21 +704,31 @@ def experiment_row(row: dict[str, Any]) -> dict[str, Any]:
             dataset_resolution = "registry source workspace; dataset is not serialized in params"
         else:
             dataset_label = "Not recorded"
-            dataset_resolution = "dataset could not be recovered from params or a matching workspace configuration"
+            dataset_resolution = (
+                "dataset could not be recovered from params or a matching workspace configuration"
+            )
     policy_value = params.get("policy")
     return {
         **row,
         "dataset_label": dataset_label,
         "dataset_resolution": dataset_resolution,
         "policy_label": str(policy_value) if policy_value is not None else "Not recorded",
-        "policy_resolution": "recorded in params" if policy_value is not None else "Registry params are empty; policy cannot be joined to an aggregate experiment artifact for this run.",
+        "policy_resolution": "recorded in params"
+        if policy_value is not None
+        else "Registry params are empty; policy cannot be joined to an aggregate experiment artifact for this run.",
     }
 
 
 def artifact_paths() -> list[Path]:
     roots = [repo.DATA_ROOT / "experiments", *repo.DATA_ROOT.glob("transfer/*/experiments")]
     allowed = {".json", ".csv", ".parquet", ".svg", ".png", ".pdf", ".md"}
-    paths = [path for root in roots if root.is_dir() for path in root.rglob("*") if path.is_file() and path.suffix.lower() in allowed]
+    paths = [
+        path
+        for root in roots
+        if root.is_dir()
+        for path in root.rglob("*")
+        if path.is_file() and path.suffix.lower() in allowed
+    ]
     paths.extend((repo.DATA_ROOT / "artifacts/profiles/local.json",))
     return sorted(set(path for path in paths if path.is_file()))
 
@@ -668,7 +747,11 @@ def project() -> ProjectMetadata:
         repository_root="repository-root",
         data_root="configured-work-root",
         registry={
-            "status": "unavailable" if unavailable and not rows else "partially_available" if unavailable else "available",
+            "status": "unavailable"
+            if unavailable and not rows
+            else "partially_available"
+            if unavailable
+            else "available",
             "reason": "; ".join(unavailable) if unavailable else None,
             "source": "Parquet run registries",
         },
@@ -687,10 +770,16 @@ def overview() -> Overview:
     transfer_rows = len(rows) - root_rows
     report_path = repo.ROOT / "docs/research/results.md"
     report_text = report_path.read_text(encoding="utf-8") if report_path.is_file() else ""
-    report_match = re.search(r"Generated by `scripts/report\.py` from the run registry \((\d+) runs\)", report_text)
+    report_match = re.search(
+        r"Generated by `scripts/report\.py` from the run registry \((\d+) runs\)", report_text
+    )
     return Overview(
         registry={
-            "status": "unavailable" if unavailable and not rows else "partially_available" if unavailable else "available",
+            "status": "unavailable"
+            if unavailable and not rows
+            else "partially_available"
+            if unavailable
+            else "available",
             "reason": "; ".join(unavailable) if unavailable else None,
             "source": "Parquet run registries",
         },
@@ -713,7 +802,9 @@ def overview() -> Overview:
             "report_snapshot_runs": int(report_match.group(1)) if report_match else None,
             "report_snapshot_source": "docs/research/results.md header; generated Paderborn report",
         },
-        processed_dataset_count=sum(dataset.processed_status == "processed" for dataset in dataset_rows),
+        processed_dataset_count=sum(
+            dataset.processed_status == "processed" for dataset in dataset_rows
+        ),
     )
 
 
@@ -729,7 +820,8 @@ def representation_dashboard(dataset: str | None = None) -> RepresentationDashbo
 
 @app.get("/api/certification", response_model=CertificationDashboard)
 def certification(
-    experiment: str = "e2", dataset: str | None = None,
+    experiment: str = "e2",
+    dataset: str | None = None,
     alpha: float | None = Query(default=None, ge=0, le=1),
     variant: str | None = None,
 ) -> CertificationDashboard:
@@ -745,7 +837,10 @@ def certification(
             dataset=dataset,
             records=[],
             hypotheses={},
-            safe_set_composition={"status": "unavailable", "reason": "No per-window safe-set membership artifact is available."},
+            safe_set_composition={
+                "status": "unavailable",
+                "reason": "No per-window safe-set membership artifact is available.",
+            },
             safe_set_results=set_rows,
             safe_set_results_status=set_status,
             safe_set_results_reason=set_reason,
@@ -766,7 +861,10 @@ def certification(
         dataset=dataset,
         records=records,
         hypotheses={key: summary.get(key) for key in ("H2a_pass", "H2b_pass") if key in summary},
-        safe_set_composition={"status": "unavailable", "reason": "No per-window safe-set membership artifact is available."},
+        safe_set_composition={
+            "status": "unavailable",
+            "reason": "No per-window safe-set membership artifact is available.",
+        },
         safe_set_results=set_rows,
         safe_set_results_status=set_status,
         safe_set_results_reason=set_reason,
@@ -775,7 +873,9 @@ def certification(
         fold_count=summary.get("n_folds"),
         source=repo.display_path(path),
         status="available" if records else "unavailable",
-        reason=None if records else "No certification records match the selected experiment, target alpha, and certificate variant.",
+        reason=None
+        if records
+        else "No certification records match the selected experiment, target alpha, and certificate variant.",
     )
 
 
@@ -790,9 +890,13 @@ def selection_cost(
     overhead = repo.framing_overhead_bytes()
     if rows is not None and overhead is not None:
         rows = [
-            {**row,
-             "framing_overhead_bytes": overhead,
-             "payload_bytes": row.get("bytes") - overhead if isinstance(row.get("bytes"), (int, float)) and row.get("bytes") >= overhead else None}
+            {
+                **row,
+                "framing_overhead_bytes": overhead,
+                "payload_bytes": row.get("bytes") - overhead
+                if isinstance(row.get("bytes"), (int, float)) and row.get("bytes") >= overhead
+                else None,
+            }
             for row in rows
         ]
     return SelectionDashboard(
@@ -803,27 +907,45 @@ def selection_cost(
         summary=summary,
         source=repo.display_path(csv_path) if rows is not None else repo.display_path(summary_file),
         status="available" if rows is not None or summary is not None else "unavailable",
-        reason=None if rows is not None or summary is not None else (csv_error or "Summary is unavailable."),
-        selection_distribution={"status": "unavailable", "reason": "Per-window selected-representation counts are not in the current artifacts."},
+        reason=None
+        if rows is not None or summary is not None
+        else (csv_error or "Summary is unavailable."),
+        selection_distribution={
+            "status": "unavailable",
+            "reason": "Per-window selected-representation counts are not in the current artifacts.",
+        },
     )
 
 
 @app.get("/api/network-runtime", response_model=NetworkDashboard)
-def network_runtime(
-    experiment: str = "e7", dataset: str | None = None
-) -> NetworkDashboard:
+def network_runtime(experiment: str = "e7", dataset: str | None = None) -> NetworkDashboard:
     summary, path = read_summary(experiment, dataset)
     rows = summary.get("rows", []) if summary else []
     backend = summary.get("backend") if summary else None
     observations = re.search(r"(\d+) windows per rate", backend or "")
-    classification = "loopback measurement plus DES simulation" if backend and "loopback" in backend.casefold() else "Docker netem measurement plus DES simulation" if backend and "docker" in backend.casefold() else "source classification unavailable"
-    enriched_rows = [
-        {**row, "experiment": experiment, "test_environment": backend,
-         "measurement_classification": classification,
-         "observations": int(observations.group(1)) if observations else None,
-         "delivery_rate": row.get("delivered_real")}
-        for row in rows if isinstance(row, dict)
-    ] if isinstance(rows, list) else []
+    classification = (
+        "loopback measurement plus DES simulation"
+        if backend and "loopback" in backend.casefold()
+        else "Docker netem measurement plus DES simulation"
+        if backend and "docker" in backend.casefold()
+        else "source classification unavailable"
+    )
+    enriched_rows = (
+        [
+            {
+                **row,
+                "experiment": experiment,
+                "test_environment": backend,
+                "measurement_classification": classification,
+                "observations": int(observations.group(1)) if observations else None,
+                "delivery_rate": row.get("delivered_real"),
+            }
+            for row in rows
+            if isinstance(row, dict)
+        ]
+        if isinstance(rows, list)
+        else []
+    )
     return NetworkDashboard(
         experiment=experiment,
         dataset=dataset,
@@ -845,38 +967,75 @@ def hypotheses() -> HypothesesDashboard:
 
 
 @app.get("/api/search")
-def global_search(q: str = Query(min_length=1, max_length=120), limit: int = Query(default=8, ge=1, le=20)) -> dict[str, Any]:
+def global_search(
+    q: str = Query(min_length=1, max_length=120), limit: int = Query(default=8, ge=1, le=20)
+) -> dict[str, Any]:
     query = q.strip().casefold()
     if not query:
         return {"query": q, "groups": [], "total": 0}
     groups: list[dict[str, Any]] = []
 
     def add_group(kind: str, candidates: list[dict[str, Any]]) -> None:
-        matches = [item for item in candidates if query in " ".join(str(value) for value in item.values()).casefold()]
+        matches = [
+            item
+            for item in candidates
+            if query in " ".join(str(value) for value in item.values()).casefold()
+        ]
         if matches:
             groups.append({"kind": kind, "items": matches[:limit], "total": len(matches)})
 
-    add_group("Datasets", [
-        {"id": item.id, "title": item.title, "subtitle": f"{item.id} · {item.designation} · {item.processed_status}", "href": f"/datasets?dataset={item.id}"}
-        for item in datasets()
-    ])
+    add_group(
+        "Datasets",
+        [
+            {
+                "id": item.id,
+                "title": item.title,
+                "subtitle": f"{item.id} · {item.designation} · {item.processed_status}",
+                "href": f"/datasets?dataset={item.id}",
+            }
+            for item in datasets()
+        ],
+    )
     rows, _ = registry_rows()
     unique_experiments = {
-        (str(row.get("registry_workspace")), str(row.get("experiment"))): row
-        for row in rows
+        (str(row.get("registry_workspace")), str(row.get("experiment"))): row for row in rows
     }
-    add_group("Experiments", [
-        {"id": f"exp:{row.get('registry_workspace')}:{row.get('experiment')}", "title": str(row.get("experiment") or "Experiment"), "subtitle": f"{row.get('registry_workspace', 'unknown workspace')} workspace · {row.get('created_utc', 'timestamp not recorded')}", "href": f"/experiments?search={row.get('experiment', '')}"}
-        for row in unique_experiments.values()
-    ])
-    add_group("Run IDs", [
-        {"id": str(row.get("run_id")), "title": str(row.get("run_id")), "subtitle": f"{row.get('experiment', 'experiment not recorded')} · {row.get('registry_source', 'registry source unavailable')}", "href": f"/experiments?run={row.get('run_id', '')}"}
-        for row in rows
-    ])
-    add_group("Representations", [
-        {"id": rid, "title": rid, "subtitle": "Implementation menu entry; profile measurements may be unavailable.", "href": "/representations?representation=" + rid}
-        for rid in repo.representation_ids()
-    ])
+    add_group(
+        "Experiments",
+        [
+            {
+                "id": f"exp:{row.get('registry_workspace')}:{row.get('experiment')}",
+                "title": str(row.get("experiment") or "Experiment"),
+                "subtitle": f"{row.get('registry_workspace', 'unknown workspace')} workspace · {row.get('created_utc', 'timestamp not recorded')}",
+                "href": f"/experiments?search={row.get('experiment', '')}",
+            }
+            for row in unique_experiments.values()
+        ],
+    )
+    add_group(
+        "Run IDs",
+        [
+            {
+                "id": str(row.get("run_id")),
+                "title": str(row.get("run_id")),
+                "subtitle": f"{row.get('experiment', 'experiment not recorded')} · {row.get('registry_source', 'registry source unavailable')}",
+                "href": f"/experiments?run={row.get('run_id', '')}",
+            }
+            for row in rows
+        ],
+    )
+    add_group(
+        "Representations",
+        [
+            {
+                "id": rid,
+                "title": rid,
+                "subtitle": "Implementation menu entry; profile measurements may be unavailable.",
+                "href": "/representations?representation=" + rid,
+            }
+            for rid in repo.representation_ids()
+        ],
+    )
     policy_rows: list[dict[str, Any]] = []
     for path in artifact_paths():
         if path.name != "by_policy.csv":
@@ -885,19 +1044,45 @@ def global_search(q: str = Query(min_length=1, max_length=120), limit: int = Que
         for row in rows_csv or []:
             name = row.get("policy")
             if name is not None:
-                policy_rows.append({"id": f"{repo.display_path(path)}:{name}", "title": str(name), "subtitle": repo.display_path(path), "href": "/selection?scenario=" + path.parent.name + "&policy_group=&selection_policies=" + str(name)})
+                policy_rows.append(
+                    {
+                        "id": f"{repo.display_path(path)}:{name}",
+                        "title": str(name),
+                        "subtitle": repo.display_path(path),
+                        "href": "/selection?scenario="
+                        + path.parent.name
+                        + "&policy_group=&selection_policies="
+                        + str(name),
+                    }
+                )
     # Keep one result for a policy repeated in multiple rows of the same artifact, but retain source paths.
     policies = list({item["id"]: item for item in policy_rows}.values())
     add_group("Policies", policies)
-    add_group("Artifacts", [
-        {"id": item.as_posix(), "title": item.name, "subtitle": repo.display_path(item), "href": "/artifacts?search=" + item.name}
-        for item in artifact_paths()
-    ])
+    add_group(
+        "Artifacts",
+        [
+            {
+                "id": item.as_posix(),
+                "title": item.name,
+                "subtitle": repo.display_path(item),
+                "href": "/artifacts?search=" + item.name,
+            }
+            for item in artifact_paths()
+        ],
+    )
     hypothesis_data = hypotheses_dashboard()
-    add_group("Hypotheses", [
-        {"id": item.id, "title": item.id, "subtitle": item.statement or item.status, "href": "/experiments?hypothesis=" + item.id}
-        for item in hypothesis_data.items
-    ])
+    add_group(
+        "Hypotheses",
+        [
+            {
+                "id": item.id,
+                "title": item.id,
+                "subtitle": item.statement or item.status,
+                "href": "/experiments?hypothesis=" + item.id,
+            }
+            for item in hypothesis_data.items
+        ],
+    )
     return {"query": q, "groups": groups, "total": sum(group["total"] for group in groups)}
 
 
@@ -917,19 +1102,36 @@ def experiments(
         rows = [row for row in rows if row_matches_dataset(row, {dataset})]
     if policy:
         if policy == "Not recorded":
-            rows = [row for row in rows if not isinstance(row.get("params"), dict) or not row["params"].get("policy")]
+            rows = [
+                row
+                for row in rows
+                if not isinstance(row.get("params"), dict) or not row["params"].get("policy")
+            ]
         else:
-            rows = [row for row in rows if isinstance(row.get("params"), dict) and str(row["params"].get("policy", "")) == policy]
+            rows = [
+                row
+                for row in rows
+                if isinstance(row.get("params"), dict)
+                and str(row["params"].get("policy", "")) == policy
+            ]
     if scenario:
-        rows = [row for row in rows if isinstance(row.get("params"), dict) and str(row["params"].get("scenario", "")) == scenario]
+        rows = [
+            row
+            for row in rows
+            if isinstance(row.get("params"), dict)
+            and str(row["params"].get("scenario", "")) == scenario
+        ]
     if search:
         query = search.casefold()
         rows = [row for row in rows if query in str(row).casefold()]
     allowed_sort = {"created_utc", "experiment", "seed", "run_id", "git_sha"}
     sort_key = sort_by if sort_by in allowed_sort else "created_utc"
+
     def sort_value(row: dict[str, Any]) -> tuple[int, float, str]:
         value = row.get(sort_key)  # numbers sort as numbers (seed 2 before 10), the rest as text
-        return (0, float(value), "") if isinstance(value, (int, float)) else (1, 0.0, str(value or ""))
+        return (
+            (0, float(value), "") if isinstance(value, (int, float)) else (1, 0.0, str(value or ""))
+        )
 
     rows.sort(key=sort_value, reverse=descending)
     return {
@@ -965,7 +1167,9 @@ def run_detail(run_id: str, dataset: str | None = None) -> dict[str, Any]:
 @app.get("/api/experiments/compare")
 def compare_experiments(
     run_ids: list[str] = Query(min_length=2, max_length=10),
-    dimension: str = Query(default="auto", pattern="^(auto|policy|network_condition|representation|dataset_transfer)$"),
+    dimension: str = Query(
+        default="auto", pattern="^(auto|policy|network_condition|representation|dataset_transfer)$"
+    ),
 ) -> dict[str, Any]:
     if len(set(run_ids)) != len(run_ids):
         raise HTTPException(422, detail="Run IDs must be unique.")
@@ -973,7 +1177,14 @@ def compare_experiments(
     by_id = {str(row.get("run_id")): row for row in rows}
     missing = [run_id for run_id in run_ids if run_id not in by_id]
     if missing:
-        raise HTTPException(404, detail={"message": "One or more run IDs are not in readable registries.", "missing": missing, "unavailable_registries": unavailable})
+        raise HTTPException(
+            404,
+            detail={
+                "message": "One or more run IDs are not in readable registries.",
+                "missing": missing,
+                "unavailable_registries": unavailable,
+            },
+        )
     selected = [by_id[run_id] for run_id in run_ids]
 
     def conditions(row: dict[str, Any]) -> dict[str, Any]:
@@ -986,40 +1197,71 @@ def compare_experiments(
         )
         meta = repo.read_json(meta_path) if meta_path else None
         folds = meta.get("folds") if isinstance(meta, dict) else None
-        dataset_value = params.get("dataset", params.get("dataset_id")) or display.get("dataset_label")
+        dataset_value = params.get("dataset", params.get("dataset_id")) or display.get(
+            "dataset_label"
+        )
         workspace = str(row.get("registry_workspace") or "")
         if params.get("dataset", params.get("dataset_id")):
             dataset_value = params.get("dataset", params.get("dataset_id"))
         elif workspace == "root":
             dataset_value = "pu-v1"
         else:
-            dataset_value = next((identifier for identifier, aliases in dataset_alias_map().items() if workspace in aliases), None)
+            dataset_value = next(
+                (
+                    identifier
+                    for identifier, aliases in dataset_alias_map().items()
+                    if workspace in aliases
+                ),
+                None,
+            )
         return {
             "dataset": str(dataset_value) if dataset_value is not None else None,
             "task": str(params.get("task", params.get("task_id")) or "") or None,
             "experiment": str(row.get("experiment") or "") or None,
-            "experiment_family": "e7" if str(row.get("experiment") or "").lower() == "e7d" else (
+            "experiment_family": "e7"
+            if str(row.get("experiment") or "").lower() == "e7d"
+            else (
                 re.match(r"^(e\d+)(?:_|$)", str(row.get("experiment") or ""), re.I).group(1).lower()
-                if re.match(r"^(e\d+)(?:_|$)", str(row.get("experiment") or ""), re.I) else None
+                if re.match(r"^(e\d+)(?:_|$)", str(row.get("experiment") or ""), re.I)
+                else None
             ),
-            "split_id": (str(meta.get("split_id") or "") or None) if isinstance(meta, dict) else None,
+            "split_id": (str(meta.get("split_id") or "") or None)
+            if isinstance(meta, dict)
+            else None,
             "fold_count": len(str(folds).split(",")) if folds else None,
             "config_hash": str(meta.get("config_hash") or "") if isinstance(meta, dict) else None,
             "run_config_hash": str(row.get("config_hash") or "") or None,
             "workload": str(params.get("workload", params.get("scenario")) or "") or None,
             "policy": str(params.get("policy") or "") or None,
-            "representation": str(params.get("representation_id", params.get("representation")) or "") or None,
+            "representation": str(
+                params.get("representation_id", params.get("representation")) or ""
+            )
+            or None,
             "params_available": bool(params),
-            "metadata_source": repo.display_path(meta_path) if meta_path and meta_path.is_file() else None,
+            "metadata_source": repo.display_path(meta_path)
+            if meta_path and meta_path.is_file()
+            else None,
         }
 
     by_run = {str(row.get("run_id")): conditions(row) for row in selected}
     datasets = {value["dataset"] for value in by_run.values() if value["dataset"]}
     split_ids = {value["split_id"] for value in by_run.values() if value["split_id"]}
-    families = {value["experiment_family"] for value in by_run.values() if value["experiment_family"]}
-    dimension_field = {"policy": "policy", "network_condition": "workload", "representation": "representation"}.get(dimension)
-    missing = sorted(field for field in ("dataset", "experiment_family") if any(not value.get(field) for value in by_run.values()))
-    if dimension != "dataset_transfer" and any(not value.get("split_id") for value in by_run.values()):
+    families = {
+        value["experiment_family"] for value in by_run.values() if value["experiment_family"]
+    }
+    dimension_field = {
+        "policy": "policy",
+        "network_condition": "workload",
+        "representation": "representation",
+    }.get(dimension)
+    missing = sorted(
+        field
+        for field in ("dataset", "experiment_family")
+        if any(not value.get(field) for value in by_run.values())
+    )
+    if dimension != "dataset_transfer" and any(
+        not value.get("split_id") for value in by_run.values()
+    ):
         missing.append("split_id")
     if dimension_field and any(not value.get(dimension_field) for value in by_run.values()):
         missing.append(dimension_field)
@@ -1042,7 +1284,11 @@ def compare_experiments(
         reason = "Runs differ on required comparison conditions: " + ", ".join(fields_differ) + "."
     elif missing:
         status, category = "cannot_establish", "metadata_missing"
-        reason = "Compatibility cannot be established because required provenance is missing: " + ", ".join(missing) + "."
+        reason = (
+            "Compatibility cannot be established because required provenance is missing: "
+            + ", ".join(missing)
+            + "."
+        )
     elif not common_metric_keys:
         status, category = "cannot_establish", "metadata_missing"
         reason = "No metric key is recorded in every selected run, so a shared comparison cannot be established."
@@ -1054,9 +1300,14 @@ def compare_experiments(
             status, category = "compatible_with_caveats", "comparable_with_caveats"
             reason = "The same experiment/metric family is recorded across distinct datasets. Values are shown side by side as descriptive transfer evidence; task/label definitions may vary, so direct deltas and pooled summaries are withheld."
     elif dimension_field:
-        dimension_values = {value[dimension_field] for value in by_run.values() if value[dimension_field]}
+        dimension_values = {
+            value[dimension_field] for value in by_run.values() if value[dimension_field]
+        }
         same_experiment = len({value["experiment"] for value in by_run.values()}) == 1
-        same_config = all(value["config_hash"] for value in by_run.values()) and len({value["config_hash"] for value in by_run.values()}) == 1
+        same_config = (
+            all(value["config_hash"] for value in by_run.values())
+            and len({value["config_hash"] for value in by_run.values()}) == 1
+        )
         if len(dimension_values) > 1:
             status, category = "compatible_with_caveats", "comparable_with_caveats"
             reason = f"Dataset and evaluation split match; comparing the recorded {dimension.replace('_', ' ')} dimension. Treat differences descriptively and consult the per-run provenance."
@@ -1068,10 +1319,18 @@ def compare_experiments(
             reason = f"Dataset, evaluation split, and {dimension.replace('_', ' ')} match, but experiment configurations differ."
     else:
         same_experiment = len({value["experiment"] for value in by_run.values()}) == 1
-        same_config = all(value["config_hash"] for value in by_run.values()) and len({value["config_hash"] for value in by_run.values()}) == 1
+        same_config = (
+            all(value["config_hash"] for value in by_run.values())
+            and len({value["config_hash"] for value in by_run.values()}) == 1
+        )
         workload_values = {value["workload"] for value in by_run.values() if value["workload"]}
         policy_values = {value["policy"] for value in by_run.values() if value["policy"]}
-        if same_experiment and same_config and len(workload_values) <= 1 and len(policy_values) <= 1:
+        if (
+            same_experiment
+            and same_config
+            and len(workload_values) <= 1
+            and len(policy_values) <= 1
+        ):
             status, category = "compatible", "strictly_comparable"
             reason = "Dataset, recorded evaluation split, experiment family, and experiment configuration match."
         else:
@@ -1081,30 +1340,39 @@ def compare_experiments(
     metric_keys = common_metric_keys if status in {"compatible", "compatible_with_caveats"} else []
     metrics = []
     for key in metric_keys:
-        values = {
-            run_id: (by_id[run_id].get("metrics") or {}).get(key)
-            for run_id in run_ids
-        }
+        values = {run_id: (by_id[run_id].get("metrics") or {}).get(key) for run_id in run_ids}
         baseline = values[run_ids[0]]
-        metrics.append({
-            "metric": key,
-            **values,
-            "delta_vs_first": None if dimension == "dataset_transfer" else {
-                run_id: value - baseline
-                if isinstance(value, (int, float)) and isinstance(baseline, (int, float))
-                else None
-                for run_id, value in values.items()
-            },
-        })
+        metrics.append(
+            {
+                "metric": key,
+                **values,
+                "delta_vs_first": None
+                if dimension == "dataset_transfer"
+                else {
+                    run_id: value - baseline
+                    if isinstance(value, (int, float)) and isinstance(baseline, (int, float))
+                    else None
+                    for run_id, value in values.items()
+                },
+            }
+        )
     return {
         "status": status,
         "category": category,
         "run_ids": run_ids,
         "items": [experiment_row(row) for row in selected],
         "metrics": metrics,
-        "compatibility": {"runs": by_run, "differing_fields": fields_differ, "missing_required_fields": missing},
+        "compatibility": {
+            "runs": by_run,
+            "differing_fields": fields_differ,
+            "missing_required_fields": missing,
+        },
         "reason": reason,
-        "metric_comparison": ("Shared metric fields are shown by dataset. No cross-dataset deltas are calculated; no missing value is treated as zero." if dimension == "dataset_transfer" else "Only metric keys present in every selected run are compared; no missing value is treated as zero."),
+        "metric_comparison": (
+            "Shared metric fields are shown by dataset. No cross-dataset deltas are calculated; no missing value is treated as zero."
+            if dimension == "dataset_transfer"
+            else "Only metric keys present in every selected run are compared; no missing value is treated as zero."
+        ),
         "dimension": dimension,
         "source": "root and transfer Parquet registries",
     }
@@ -1119,14 +1387,18 @@ def experiment_catalog(prefix: str = "e3") -> dict[str, Any]:
     for root in roots:
         for path in sorted(root.glob(f"{prefix}*/summary.json")):
             metadata = repo.read_json(path.with_name("results.meta.json"))
-            items.append({
-                "id": path.parent.name,
-                "dataset": path.parents[2].name if path.parents[1].name == "experiments" and path.parents[3].name == "transfer" else None,
-                "summary_available": repo.read_json(path) is not None,
-                "metadata": metadata,
-                "source": repo.display_path(path),
-                "modified_utc": repo.timestamp(path),
-            })
+            items.append(
+                {
+                    "id": path.parent.name,
+                    "dataset": path.parents[2].name
+                    if path.parents[1].name == "experiments" and path.parents[3].name == "transfer"
+                    else None,
+                    "summary_available": repo.read_json(path) is not None,
+                    "metadata": metadata,
+                    "source": repo.display_path(path),
+                    "modified_utc": repo.timestamp(path),
+                }
+            )
     return {"items": items, "count": len(items), "prefix": prefix}
 
 
@@ -1135,7 +1407,9 @@ def result_summary(experiment: str = "e1", dataset: str | None = None) -> dict[s
     summary, path = read_summary(experiment, dataset)
     return {
         "status": "available" if summary is not None else "unavailable",
-        "reason": None if summary is not None else "Not available in the current experiment artifacts.",
+        "reason": None
+        if summary is not None
+        else "Not available in the current experiment artifacts.",
         "experiment": experiment,
         "dataset": dataset,
         "summary": summary,
@@ -1223,7 +1497,9 @@ def registry_run_for_trace(run_id: str) -> dict[str, Any] | None:
 
 
 @app.get("/api/decision-traces/runs", response_model=DecisionTraceRuns)
-def decision_trace_runs(dataset: str | None = None, experiment: str | None = None) -> DecisionTraceRuns:
+def decision_trace_runs(
+    dataset: str | None = None, experiment: str | None = None
+) -> DecisionTraceRuns:
     rows, unavailable = registry_rows()
     if dataset:
         rows = [row for row in rows if row_matches_dataset(row, {dataset})]
@@ -1241,7 +1517,9 @@ def decision_trace_runs(dataset: str | None = None, experiment: str | None = Non
             experiment=str(row.get("experiment") or "") or None,
             dataset=str(dataset_label) if dataset_label else None,
             trace_available=manifest is not None,
-            trace_status=("available" if manifest.get("trace_complete") else "incomplete trace") if manifest else "not recorded for this historical run",
+            trace_status=("available" if manifest.get("trace_complete") else "incomplete trace")
+            if manifest
+            else "not recorded for this historical run",
         )
     for run_id, manifest in manifests.items():
         if run_id in items_by_id or manifest is None:
@@ -1252,15 +1530,23 @@ def decision_trace_runs(dataset: str | None = None, experiment: str | None = Non
         if experiment and provenance.get("experiment_id") != experiment:
             continue
         items_by_id[run_id] = DecisionTraceRun(
-            run_id=run_id, experiment=provenance.get("experiment_id"),
-            dataset=provenance.get("dataset_id"), trace_available=True, trace_status="available",
+            run_id=run_id,
+            experiment=provenance.get("experiment_id"),
+            dataset=provenance.get("dataset_id"),
+            trace_available=True,
+            trace_status="available",
         )
     items = sorted(items_by_id.values(), key=lambda item: (not item.trace_available, item.run_id))
     available_count = sum(item.trace_available for item in items)
     return DecisionTraceRuns(
-        status="available" if available_count else "unavailable", items=items, total=len(items),
-        available_count=available_count, unavailable_count=len(items) - available_count,
-        reason=None if available_count else "No versioned per-window traces are recorded for the matching runs.",
+        status="available" if available_count else "unavailable",
+        items=items,
+        total=len(items),
+        available_count=available_count,
+        unavailable_count=len(items) - available_count,
+        reason=None
+        if available_count
+        else "No versioned per-window traces are recorded for the matching runs.",
         source="run registry and versioned decision-traces JSONL",
     )
 
@@ -1271,14 +1557,22 @@ def decision_trace_summary(run_id: str) -> DecisionTraceSummary:
     if path is None or not path.is_file():
         registered = registry_run_for_trace(run_id)
         if registered is None:
-            raise HTTPException(404, detail="Run ID was not found in readable registries or trace manifests.")
+            raise HTTPException(
+                404, detail="Run ID was not found in readable registries or trace manifests."
+            )
         return DecisionTraceSummary(
-            status="unavailable", run_id=run_id,
+            status="unavailable",
+            run_id=run_id,
             reason="This historical run did not record a versioned per-window decision trace. Earlier telemetry is not associated with this run in a validated trace schema.",
         )
     manifest = trace_manifest(path)
     if manifest is None:
-        return DecisionTraceSummary(status="corrupt", run_id=run_id, source=repo.display_path(path), reason="Trace manifest is missing, malformed, or uses an unsupported schema version.")
+        return DecisionTraceSummary(
+            status="corrupt",
+            run_id=run_id,
+            source=repo.display_path(path),
+            reason="Trace manifest is missing, malformed, or uses an unsupported schema version.",
+        )
     outcomes: Counter[str] = Counter()
     representation_counts: Counter[str] = Counter()
     count = 0
@@ -1290,29 +1584,52 @@ def decision_trace_summary(run_id: str) -> DecisionTraceSummary:
             if selected_rep:
                 representation_counts[str(selected_rep)] += 1
     except (OSError, ValueError) as exc:
-        return DecisionTraceSummary(status="corrupt", run_id=run_id, source=repo.display_path(path), reason=str(exc))
+        return DecisionTraceSummary(
+            status="corrupt", run_id=run_id, source=repo.display_path(path), reason=str(exc)
+        )
     complete = manifest.get("trace_complete") is True
     return DecisionTraceSummary(
-        status="available" if complete else "incomplete", run_id=run_id, provenance=manifest.get("provenance"),
-        window_count=count, outcomes=dict(outcomes), representation_counts=dict(representation_counts),
-        source=repo.display_path(path), reason=None if complete else "Trace ended without a successful completion footer; the recorded windows are partial.",
+        status="available" if complete else "incomplete",
+        run_id=run_id,
+        provenance=manifest.get("provenance"),
+        window_count=count,
+        outcomes=dict(outcomes),
+        representation_counts=dict(representation_counts),
+        source=repo.display_path(path),
+        reason=None
+        if complete
+        else "Trace ended without a successful completion footer; the recorded windows are partial.",
     )
 
 
 @app.get("/api/decision-traces/runs/{run_id}/windows", response_model=DecisionTracePage)
 def decision_trace_windows(
-    run_id: str, offset: int = Query(default=0, ge=0), limit: int = Query(default=50, ge=1, le=200),
+    run_id: str,
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=200),
     search: str | None = None,
 ) -> DecisionTracePage:
     path = trace_file(run_id)
     if path is None or not path.is_file():
         if registry_run_for_trace(run_id):
-            return DecisionTracePage(status="unavailable", run_id=run_id, offset=offset, limit=limit,
-                reason="This historical run did not record a versioned per-window decision trace.")
-        raise HTTPException(404, detail="Run ID was not found in readable registries or trace manifests.")
+            return DecisionTracePage(
+                status="unavailable",
+                run_id=run_id,
+                offset=offset,
+                limit=limit,
+                reason="This historical run did not record a versioned per-window decision trace.",
+            )
+        raise HTTPException(
+            404, detail="Run ID was not found in readable registries or trace manifests."
+        )
     if trace_manifest(path) is None:
-        return DecisionTracePage(status="corrupt", run_id=run_id, offset=offset, limit=limit,
-            reason="Trace manifest is missing, malformed, or uses an unsupported schema version.")
+        return DecisionTracePage(
+            status="corrupt",
+            run_id=run_id,
+            offset=offset,
+            limit=limit,
+            reason="Trace manifest is missing, malformed, or uses an unsupported schema version.",
+        )
     items: list[dict[str, Any]] = []
     total = 0
     try:
@@ -1323,17 +1640,31 @@ def decision_trace_windows(
                 items.append(row)
             total += 1
     except (OSError, ValueError) as exc:
-        return DecisionTracePage(status="corrupt", run_id=run_id, offset=offset, limit=limit, reason=str(exc))
-    return DecisionTracePage(status="available", run_id=run_id, items=items, total=total,
-        offset=offset, limit=limit, source=repo.display_path(path))
+        return DecisionTracePage(
+            status="corrupt", run_id=run_id, offset=offset, limit=limit, reason=str(exc)
+        )
+    return DecisionTracePage(
+        status="available",
+        run_id=run_id,
+        items=items,
+        total=total,
+        offset=offset,
+        limit=limit,
+        source=repo.display_path(path),
+    )
 
 
 def trace_window(run_id: str, window_id: int) -> tuple[Path, dict[str, Any]]:
     path = trace_file(run_id)
     if path is None or not path.is_file():
         if registry_run_for_trace(run_id):
-            raise HTTPException(404, detail="This historical run did not record a versioned per-window decision trace.")
-        raise HTTPException(404, detail="Run ID was not found in readable registries or trace manifests.")
+            raise HTTPException(
+                404,
+                detail="This historical run did not record a versioned per-window decision trace.",
+            )
+        raise HTTPException(
+            404, detail="Run ID was not found in readable registries or trace manifests."
+        )
     if trace_manifest(path) is None:
         raise HTTPException(500, detail="Trace manifest is missing, malformed, or unsupported.")
     try:
@@ -1353,17 +1684,44 @@ def decision_trace_window(run_id: str, window_id: int) -> dict[str, Any]:
 
 @app.get("/api/decision-traces/runs/{run_id}/windows/{window_id}/stages/{stage}")
 def decision_trace_stage(run_id: str, window_id: int, stage: str) -> dict[str, Any]:
-    allowed = {"input", "candidates", "certification", "cost_evaluation", "selection", "encoding", "transmission", "cloud"}
+    allowed = {
+        "input",
+        "candidates",
+        "certification",
+        "cost_evaluation",
+        "selection",
+        "encoding",
+        "transmission",
+        "cloud",
+    }
     if stage not in allowed:
         raise HTTPException(422, detail=f"Stage must be one of: {', '.join(sorted(allowed))}.")
     path, row = trace_window(run_id, window_id)
     value: Any = row.get(stage)
     if stage == "input":
-        value = {key: row.get(key) for key in ("window_id", "timestamp_utc", "dataset_id", "experiment_id", "fold", "repeat", "reference_prediction")}
-    return {"status": "available" if value is not None else "unavailable", "run_id": run_id,
-        "window_id": window_id, "stage": stage, "data": value,
-        "reason": None if value is not None else "This execution stage did not record these fields.",
-        "source": repo.display_path(path)}
+        value = {
+            key: row.get(key)
+            for key in (
+                "window_id",
+                "timestamp_utc",
+                "dataset_id",
+                "experiment_id",
+                "fold",
+                "repeat",
+                "reference_prediction",
+            )
+        }
+    return {
+        "status": "available" if value is not None else "unavailable",
+        "run_id": run_id,
+        "window_id": window_id,
+        "stage": stage,
+        "data": value,
+        "reason": None
+        if value is not None
+        else "This execution stage did not record these fields.",
+        "source": repo.display_path(path),
+    }
 
 
 @app.get("/api/artifacts")
@@ -1407,7 +1765,9 @@ def artifact_preview(path: str = Query(min_length=1, max_length=400)) -> dict[st
     if candidate is None:
         raise HTTPException(404, detail="Artifact is not in the read-only artifact index.")
     if candidate.suffix.lower() not in {".json", ".csv", ".md"}:
-        raise HTTPException(415, detail="Preview is supported for JSON, CSV and Markdown artifacts only.")
+        raise HTTPException(
+            415, detail="Preview is supported for JSON, CSV and Markdown artifacts only."
+        )
     if candidate.stat().st_size > 1_000_000:
         raise HTTPException(413, detail="Artifact exceeds the 1 MB preview limit.")
     if candidate.suffix.lower() == ".json":
@@ -1472,15 +1832,21 @@ def demo_summary() -> dict[str, Any]:
 @app.get("/api/demo/stream/{policy}")
 def demo_stream(policy: str) -> dict[str, Any]:
     if policy not in DEMO_POLICIES:
-        raise HTTPException(404, detail=f"Unknown demo policy; expected one of {', '.join(DEMO_POLICIES)}.")
+        raise HTTPException(
+            404, detail=f"Unknown demo policy; expected one of {', '.join(DEMO_POLICIES)}."
+        )
     windows = []
-    for number, line in enumerate(_demo_file(f"{policy}.jsonl").read_text(encoding="utf-8").splitlines(), 1):
+    for number, line in enumerate(
+        _demo_file(f"{policy}.jsonl").read_text(encoding="utf-8").splitlines(), 1
+    ):
         if not line.strip():
             continue
         try:
             windows.append(DemoWindow.model_validate_json(line).model_dump())
         except ValueError as error:
-            raise HTTPException(422, detail=f"{policy}.jsonl line {number} is invalid: {error.__class__.__name__}.") from error
+            raise HTTPException(
+                422, detail=f"{policy}.jsonl line {number} is invalid: {error.__class__.__name__}."
+            ) from error
     return {"policy": policy, "n_windows": len(windows), "windows": windows}
 
 
@@ -1519,7 +1885,11 @@ def _confirmatory_payload(dataset: str) -> dict[str, Any]:
     rows = []
     for line in body.splitlines():
         cells = [c.strip().replace("**", "") for c in line.strip().strip("|").split("|")]
-        if line.startswith("|") and len(cells) == len(_VERDICT_COLUMNS) and not set(cells[0]) <= set("-: "):
+        if (
+            line.startswith("|")
+            and len(cells) == len(_VERDICT_COLUMNS)
+            and not set(cells[0]) <= set("-: ")
+        ):
             rows.append(dict(zip(_VERDICT_COLUMNS, cells, strict=True)))
     rows = [r for r in rows if r["hypothesis"] != "hypothesis"]
     if not rows:
@@ -1530,7 +1900,6 @@ def _confirmatory_payload(dataset: str) -> dict[str, Any]:
         "rows": rows,
         "source": f"docs/research/results-{dataset}.md",
     }
-
 
 
 # ---- Night replay, before/after results and bandwidth what-if (exploratory, read-only) -------------
@@ -1667,9 +2036,9 @@ def _bench_shhs_section() -> tuple[dict[str, Any] | None, str | None]:
         "title": "Sleep staging — SHHS",
         "status": "confirmatory",
         "summary": f"On the pre-registered SHHS family, certified selection reduced total cost "
-        f"by {reduction:.1f}% versus the best single family. S-H2a met its +1 pp non-inferiority "
-        "margin and S-H6 met its α = 0.02 threshold with a 50% margin; the slow-edge cost "
-        "hypothesis S-H3′ was not supported.",
+        f"by {reduction:.1f}% versus the best single family. Verdicts in the committed table: "
+        + "; ".join(f"{row['hypothesis']} {row['verdict']}" for row in confirm["rows"])
+        + ".",
         "metrics": metrics,
         "hypotheses": hypotheses,
         "caveats": [
@@ -1704,10 +2073,11 @@ def _bench_sleepedf_section() -> tuple[dict[str, Any] | None, str | None]:
             raise ValueError("demo summary has no windows")
         # b14 sends one 29-byte decision frame per window; normalize if a fixture covers a
         # shorter slice than the committed night.
-        raw_bytes = round(b14_total / summary_windows * n_windows)
+        b14_wire_bytes = round(b14_total / summary_windows * n_windows)
     except (KeyError, TypeError, ValueError):
         return None, "Committed Sleep-EDF night/demo data is malformed."
-    saved_pct = (1.0 - wire_bytes / raw_bytes) * 100.0 if raw_bytes else 0.0
+    saved_pct = (1.0 - wire_bytes / b14_wire_bytes) * 100.0 if b14_wire_bytes else None
+    saved_text = f" ({saved_pct:.1f}% less)" if saved_pct is not None else ""
     section = {
         "id": "sleepedf",
         "title": "Sleep staging — one Sleep-EDF night",
@@ -1724,8 +2094,8 @@ def _bench_sleepedf_section() -> tuple[dict[str, Any] | None, str | None]:
             {
                 "label": "Wire data",
                 "value": f"{wire_bytes:,} B",
-                "detail": f"Stored kai_cdc replay vs {raw_bytes:,} B for b14 sending one "
-                f"decision frame per window ({saved_pct:.1f}% less)",
+                "detail": f"Stored kai_cdc replay vs {b14_wire_bytes:,} B for b14 sending one "
+                f"decision frame per window{saved_text}",
             },
         ],
         "hypotheses": [],
@@ -1757,14 +2127,14 @@ def _parse_faults(text: str) -> tuple[int, int, list[float]]:
     return passed, total, times
 
 
-def _parse_tls_latencies(text: str) -> tuple[list[float], list[float]]:
+def _parse_tls_latencies(text: str, column: int = 4) -> tuple[list[float], list[float]]:
     plain: list[float] = []
     tls: list[float] = []
     for line in text.splitlines():
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
         if len(cells) >= 5 and cells[0].startswith(("plain run", "tls run")):
             try:
-                value = float(cells[4])
+                value = float(cells[column])
             except ValueError:
                 continue
             (plain if cells[0].startswith("plain") else tls).append(value)
@@ -1801,9 +2171,7 @@ def _bench_device_section() -> tuple[dict[str, Any] | None, str | None]:
         pass
     passed, total, fault_times = _parse_faults(faults)
     if total:
-        resume = (
-            f"{min(fault_times):.1f}–{max(fault_times):.1f} s" if fault_times else "recorded"
-        )
+        resume = f"{min(fault_times):.1f}–{max(fault_times):.1f} s" if fault_times else "recorded"
         metrics.append(
             {
                 "label": "Fault recovery",
@@ -1813,15 +2181,16 @@ def _bench_device_section() -> tuple[dict[str, Any] | None, str | None]:
             }
         )
     plain, tls_p50 = _parse_tls_latencies(tls)
-    if plain and tls_p50:
+    plain95, tls_p95 = _parse_tls_latencies(tls, 5)
+    if plain and tls_p50 and plain95 and tls_p95:
         metrics.append(
             {
                 "label": "mTLS vs plain TCP",
-                "value": "small overhead in these runs"
-                if abs(max(tls_p50) - max(plain)) < 5
-                else "inconclusive",
-                "detail": f"median p50 {min(plain):.1f}–{max(plain):.1f} ms plain TCP vs "
-                f"{min(tls_p50):.1f}–{max(tls_p50):.1f} ms TLS across {len(tls_p50)} small runs",
+                "value": f"p50 {min(tls_p50):.1f}–{max(tls_p50):.1f} ms TLS vs "
+                f"{min(plain):.1f}–{max(plain):.1f} ms plain",
+                "detail": f"p95 {min(tls_p95):.1f}–{max(tls_p95):.1f} ms TLS vs "
+                f"{min(plain95):.1f}–{max(plain95):.1f} ms plain TCP across "
+                f"{len(tls_p50)} small runs; no verdict",
             }
         )
     try:
@@ -1874,6 +2243,7 @@ def _bench_device_section() -> tuple[dict[str, Any] | None, str | None]:
             "experiments/pi/2026-12-10/soak-both-ps-off/soak.json",
             "experiments/pi/2026-12-10/fault-report.md",
             "experiments/pi/2026-12-10/tls-overhead.md",
+            "experiments/pi/2026-12-10/README.md",
             "experiments/pi/2026-12-10/e7-both-ps-off/e7-pi.json",
             "experiments/load/2026-12-10/load.json",
         ],

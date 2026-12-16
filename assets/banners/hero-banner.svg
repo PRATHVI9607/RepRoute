@@ -62,7 +62,7 @@
       <text x="10" y="16" font-family="monospace" font-size="10.5" fill="#38BDF8">64 kHz Bearing</text>
 
       <rect x="118" y="0" width="110" height="24" rx="4" fill="#131C2D" stroke="#1E324A" stroke-width="1"/>
-      <text x="126" y="16" font-family="monospace" font-size="10.5" fill="#34D399">E[Risk] &lt;= 0.05</text>
+      <text x="126" y="16" font-family="monospace" font-size="9" fill="#34D399">E[d·1{cert.}] &lt;= α</text>
 
       <rect x="236" y="0" width="112" height="24" rx="4" fill="#131C2D" stroke="#1E324A" stroke-width="1"/>
       <text x="246" y="16" font-family="monospace" font-size="10.5" fill="#FB923C">8,192 B -&gt; 16 B</text>
@@ -92,7 +92,7 @@
       <rect x="0" y="0" width="166" height="46" rx="6" fill="#0F212D" stroke="#22C55E" stroke-width="1.2"/>
       <circle cx="16" cy="23" r="5" fill="#22C55E"/>
       <text x="28" y="20" font-family="'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#22C55E">CRC Safe Set S_λ</text>
-      <text x="28" y="35" font-family="monospace" font-size="9" fill="#A7F3D0">E[Disagree] &lt;= α</text>
+      <text x="28" y="35" font-family="monospace" font-size="9" fill="#A7F3D0">E[d·1{certified}] &lt;= α</text>
     </g>
 
     <g transform="translate(18, 174)">
@@ -123,6 +123,6 @@
 
     <rect x="14" y="242" width="392" height="24" rx="4" fill="#0A0E17"/>
     <circle cx="28" cy="254" r="3.5" fill="#22C55E"/>
-    <text x="40" y="257" font-family="monospace" font-size="9" fill="#94A3B8">1,296 DES CELLS · DOCKER NETEM · PI 4 VERIFIED</text>
+    <text x="40" y="257" font-family="monospace" font-size="9" fill="#94A3B8">1,296 DES CELLS · DOCKER NETEM · PI 4 TESTED (EXPLORATORY)</text>
   </g>
 </svg>

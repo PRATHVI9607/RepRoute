@@ -39,9 +39,15 @@ def _check_compatibility(ws: WindowSet, bundle: Bundle) -> None:
         raise ValueError("Windows do not match bundle metadata")
 
 
+def _refuse_shhs(ws: WindowSet) -> None:
+    if ws.dataset_id.lower().startswith("shhs"):
+        raise ValueError("SHHS is refused: unit IDs are NSRR participant IDs (DUA)")
+
+
 def describe_inputs(dataset: Path, bundle_path: Path) -> dict[str, Any]:
     """Return the bounded control surface for these local artifacts."""
     ws = WindowSet.load(dataset)
+    _refuse_shhs(ws)
     bundle = load_bundle(bundle_path)
     _check_compatibility(ws, bundle)
     alphas = sorted(
@@ -52,7 +58,8 @@ def describe_inputs(dataset: Path, bundle_path: Path) -> dict[str, Any]:
     return {
         "dataset_id": ws.dataset_id,
         "bundle_id": bundle.manifest.bundle_id,
-        "units": [str(unit) for unit in np.unique(ws.bearing_id)],
+        # Indexes only: raw unit IDs never reach the browser.
+        "units": list(range(len(np.unique(ws.bearing_id)))),
         "alphas": alphas,
         "link_rates_bps": list(LINK_RATES_BPS),
         "counts": list(COUNTS),
@@ -66,7 +73,7 @@ def describe_inputs(dataset: Path, bundle_path: Path) -> dict[str, Any]:
 def load_inputs(
     windows_path: Path,
     bundle_path: Path,
-    unit: str,
+    unit_index: int,
     count: int,
     alpha: float,
     shape_bps: float,
@@ -79,18 +86,20 @@ def load_inputs(
         math.isclose(float(shape_bps), rate, rel_tol=0.0, abs_tol=1e-9) for rate in LINK_RATES_BPS
     ):
         raise ValueError(f"shape_bps must be one of {list(LINK_RATES_BPS)}")
-    if not isinstance(unit, str) or not unit:
-        raise ValueError("unit is required")
+    if not isinstance(unit_index, int) or isinstance(unit_index, bool) or unit_index < 0:
+        raise ValueError("unit_index must be a non-negative integer")
 
     ws = WindowSet.load(windows_path)
+    _refuse_shhs(ws)
     bundle = load_bundle(bundle_path)
     _check_compatibility(ws, bundle)
     alphas = [float(entry.alpha) for entry in bundle.lambdas.entries if entry.variant == "v0"]
     if not any(math.isclose(float(alpha), value, rel_tol=0.0, abs_tol=1e-12) for value in alphas):
         raise ValueError(f"alpha must be one of this bundle's v0 calibrations: {sorted(alphas)}")
-    indexes = np.flatnonzero(ws.bearing_id == unit)[:count]
-    if not len(indexes):
-        raise ValueError("unit is not present in these windows")
+    units = np.unique(ws.bearing_id)
+    if unit_index >= len(units):
+        raise ValueError("unit_index is not present in these windows")
+    indexes = np.flatnonzero(ws.bearing_id == units[unit_index])[:count]
     return ws.take(indexes), bundle
 
 
@@ -133,9 +142,7 @@ def _row_projection(
                 "latency_ms": latency_ms,
                 "decision": int(decision) if decision is not None else None,
                 "late": bool(
-                    latency is not None
-                    and decision is not None
-                    and float(latency) > DEADLINE_MS
+                    latency is not None and decision is not None and float(latency) > DEADLINE_MS
                 ),
                 "safe": safe,
                 "raw_decision": int(raw_decisions[sequence]),
@@ -190,22 +197,22 @@ def replay(
     alpha: float,
     shape_bps: float,
     period_ms: float = PERIOD_MS,
-    unit: str = "",
+    unit_index: int = 0,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Run one short slice and return compact rows plus an explicit non-certified summary."""
     if not math.isfinite(period_ms) or period_ms <= 0:
         raise ValueError("period must be positive and finite")
     records = asyncio.run(_replay_async(ws, bundle, alpha, shape_bps, period_ms))
     raw_per_window = int(2 * ws.window_n + OVERHEAD_BYTES)
-    raw_total = raw_per_window * len(records)
     total_wire_bytes = sum(row["bytes"] for row in records)
     delivered = [row for row in records if row["decision"] is not None]
+    raw_total = raw_per_window * len(delivered)
     compared = [row for row in delivered if row["raw_decision"] is not None]
     disagreements = sum(row["decision"] != row["raw_decision"] for row in compared)
     summary = {
         "dataset": ws.dataset_id,
         "bundle_id": bundle.manifest.bundle_id,
-        "unit": unit,
+        "unit_index": unit_index,
         "alpha": float(alpha),
         "link_bps": float(shape_bps),
         "period_ms": float(period_ms),
@@ -216,6 +223,7 @@ def replay(
         "total_wire_bytes": total_wire_bytes,
         "raw_wire_bytes_per_window": raw_per_window,
         "raw_wire_bytes_total": raw_total,
+        "bytes_saved_n_delivered": len(delivered),
         "bytes_saved_pct": round((1.0 - total_wire_bytes / raw_total) * 100.0, 2)
         if raw_total
         else None,
@@ -238,7 +246,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--windows", type=Path, required=True)
     parser.add_argument("--bundle", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--unit", required=True)
+    parser.add_argument("--unit-index", type=int, required=True)
     parser.add_argument("--alpha", type=float, required=True)
     parser.add_argument("--shape-bps", type=float, required=True)
     parser.add_argument("--count", type=int, default=20)
@@ -258,13 +266,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         ws, bundle = load_inputs(
             args.windows,
             args.bundle,
-            args.unit,
+            args.unit_index,
             args.count,
             args.alpha,
             args.shape_bps,
         )
         rows, summary = replay(
-            ws, bundle, args.alpha, args.shape_bps, args.period_ms, unit=args.unit
+            ws, bundle, args.alpha, args.shape_bps, args.period_ms, unit_index=args.unit_index
         )
     except (ValueError, OSError, BundleError) as exc:
         print(f"Bench replay refused: {exc}", file=sys.stderr)

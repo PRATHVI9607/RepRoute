@@ -37,7 +37,7 @@ export interface BenchEvidence {
 export interface BenchConfig {
   dataset_id: string
   bundle_id: string
-  units: string[]
+  units: number[]
   alphas: number[]
   link_rates_bps: number[]
   counts: number[]
@@ -47,7 +47,7 @@ export interface BenchConfig {
 }
 
 export interface BenchRunInput {
-  unit: string
+  unit: number
   alpha: number
   shape_bps: number
   count: number
@@ -68,7 +68,8 @@ export interface BenchRow {
 export interface BenchRunSummary {
   dataset?: string
   bundle_id?: string
-  unit?: string
+  unit_index?: number
+  bytes_saved_n_delivered?: number
   alpha?: number
   link_bps?: number
   period_ms?: number

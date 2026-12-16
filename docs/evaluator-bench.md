@@ -86,7 +86,7 @@ The replay is fixed to selector `s1_greedy_safe`, variant `v0`, the bundle missi
 
 ### Interpreting the result
 
-Each result is labelled as an accelerated functional replay of recorded windows, with `independent_evaluation: false`. It demonstrates the mechanism on a short real slice; it is not a certified deployment, not a timing guarantee and not a statistical replacement for the committed experiments. Results vary by unit, α, link speed, window count and run. Compare bytes sent with the raw full-window equivalent, check delivered windows/late counts and decision agreement, and read the representations chosen in plain-language labels.
+Each result is labelled as an accelerated functional replay of recorded windows, with `independent_evaluation: false`. It demonstrates the mechanism on a short real slice; it is not a certified deployment, not a timing guarantee and not a statistical replacement for the committed experiments. Results vary by unit, α, link speed, window count and run. Compare bytes sent with the raw full-window equivalent (saving is computed over delivered windows, `bytes_saved_n_delivered`), check delivered windows/late counts and decision agreement, and read the representations chosen in plain-language labels.
 
 ## Security and limitations
 
@@ -117,6 +117,6 @@ A manual local smoke run against the local Paderborn artifacts can be made with:
 rm -rf /tmp/opencode/bench-smoke
 uv run --locked --no-sync python -m scripts.bench_replay \
   --windows data/processed/pu.npz --bundle artifacts/bundles/801b7bb6c1a9 \
-  --out /tmp/opencode/bench-smoke --unit KA07 --alpha 0.02 \
+  --out /tmp/opencode/bench-smoke --unit-index 0 --alpha 0.02 \
   --shape-bps 256000 --count 20 --period-ms 20
 ```

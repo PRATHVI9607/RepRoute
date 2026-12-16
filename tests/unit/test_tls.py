@@ -220,3 +220,15 @@ def test_cloud_refuses_plain_tcp_off_loopback(tmp_path) -> None:
 
     with pytest.raises(ValueError, match=r"refusing plain TCP on 0\.0\.0\.0"):
         asyncio.run(serve(tmp_path, "0.0.0.0", 0))
+
+
+def test_echo_line_names_peer_rep_and_bytes() -> None:
+    from kai.cloud.server import echo_line
+
+    line = echo_line((7, "r6_bottleneck", 2, 0.1, 0.2, 0.31), 16, "fuyutsuki")
+    assert "fuyutsuki" in line
+    assert "window      7" in line
+    assert "r6_bottleneck" in line
+    assert "16 B" in line
+    assert "class 2" in line
+    assert "0.31 ms" in line

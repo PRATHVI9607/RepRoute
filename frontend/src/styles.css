@@ -419,3 +419,11 @@ a { color: var(--accent); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+.nav-group + .nav-group { margin-top: 4px; }
+.nav-group .nav-caption { margin: 18px 10px 6px; }
+.sidebar-collapsed .nav-group + .nav-group { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.reading-guide { padding: 14px 16px; margin-bottom: 16px; }
+.reading-guide ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 20px; margin: 8px 0 0; padding: 0; list-style: none; }
+.reading-guide li { display: grid; gap: 3px; font-size: 13px; color: var(--text-secondary); }
+.reading-guide li b { color: var(--text); font-weight: 600; }

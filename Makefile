@@ -1,5 +1,5 @@
 # One-command shortcuts. Everything runs in the locked uv environment.
-.PHONY: pi-up pi-down pi-status pi-logs docker-loop setup setup-gpu verify lint types tests check data folds profile experiments figures report paper-artifacts mini-paper demo demo-replay bench-service
+.PHONY: pi-up pi-down pi-status pi-logs docker-loop setup setup-gpu verify lint types tests check data folds profile experiments figures report paper-artifacts mini-paper demo demo-replay demo-pack demo-cloud demo-edge bench-service
 
 setup:            ## CPU-only lab environment (the default, PRD §10)
 	uv sync --extra lab --extra cpu --all-groups --frozen
@@ -51,6 +51,17 @@ bench-service:   ## optional live replay service for /bench (:8766; needs REPROU
 	mkdir -p "$(BENCH_OUT)"
 	REPROUTE_BENCH_TOKEN="$$REPROUTE_BENCH_TOKEN" uv run --locked --no-sync --with fastapi --with uvicorn python -m scripts.bench_service --dataset "$(BENCH_WINDOWS)" --bundle "$(BENCH_BUNDLE)" --output-root "$(BENCH_OUT)" --origin "$(BENCH_ORIGIN)" --port "$(BENCH_PORT)"
 
+demo-pack:        ## stage the HAR bundle + 500 test windows in dist-pi/demo (TLS=1 adds an edge certificate for a second laptop)
+	TLS=$(TLS) scripts/demo_link.sh pack
+demo-cloud:       ## demo cloud: prints one line per window; the Live edge page shows the same stream
+	scripts/demo_link.sh cloud
+demo-edge:        ## demo edge: CLOUD=<cloud laptop ip> (default 127.0.0.1), PERIOD_MS=1000
+	CLOUD=$(CLOUD) PERIOD_MS=$(PERIOD_MS) scripts/demo_link.sh edge
+TLS ?= 0
+CLOUD ?= 127.0.0.1
+PERIOD_MS ?= 1000
+REPROUTE_LIVE_TELEMETRY ?= $(CURDIR)/transfer/har/experiments/live/cloud-telemetry.jsonl
+export REPROUTE_LIVE_TELEMETRY
 REPROUTE_REPLAY_TOKEN ?= $(REPLAY_TOKEN)
 export REPROUTE_REPLAY_TOKEN
 demo:             ## dashboard: API :8000 + UI :5173; the SHHS replay service :8765 only if REPLAY_TOKEN is set (needs REPLAY_IN, REPLAY_OUT)

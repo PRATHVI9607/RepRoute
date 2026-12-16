@@ -10,7 +10,7 @@ test('live page has no horizontal overflow on a phone', async ({ page }) => {
 
 test('demo is usable on a phone viewport', async ({ page }) => {
   const errors = watchErrors(page)
-  await page.goto('/')
+  await page.goto('/demo')
   await expect(page.getByTestId('kpi-cost')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Play replay' })).toBeVisible()
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
