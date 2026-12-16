@@ -124,19 +124,59 @@ function renderBench(data: BenchEvidence = evidence) {
 }
 
 describe('Bench recorded evidence', () => {
-  it('shows plain-language framing, confirmatory results, negatives, caveats and sources', async () => {
+  it('puts the live replay first, then explains the page in plain language', async () => {
     renderBench()
     expect(
       screen.getByRole('heading', { name: /test the trade-off yourself/i }),
     ).toBeInTheDocument()
+    const live = screen.getByRole('heading', { name: /run the live replay/i })
+    const recorded = screen.getByRole('heading', { name: /what the committed experiments show/i })
+    expect(live.compareDocumentPosition(recorded) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(await screen.findByText('31.3%')).toBeInTheDocument()
-    expect(screen.getByText(/pre-registered SHHS family/i)).toBeInTheDocument()
+    expect(screen.getAllByText(/SDG 9/).length).toBeGreaterThan(0)
+    expect(screen.getByText(/Recorded evidence/i)).toBeInTheDocument()
+  })
+
+  it('keeps cards scannable and reveals hypotheses and limitations on demand', async () => {
+    renderBench()
+    await screen.findByText('31.3%')
+    expect(screen.queryByText('What to keep in mind')).not.toBeInTheDocument()
+    expect(screen.queryByText('Where this comes from')).not.toBeInTheDocument()
+    expect(screen.queryByText('docs/research/results-shhs.md')).not.toBeInTheDocument()
+    expect(screen.queryByText('S-H3′')).not.toBeInTheDocument()
+    const toggle = screen.getByRole('button', { name: /show details for sleep staging — shhs/i })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(toggle)
     expect(screen.getByText('S-H3′')).toBeInTheDocument()
     expect(screen.getByText('not supported')).toBeInTheDocument()
-    expect(screen.getAllByText(/SDG 9/).length).toBeGreaterThan(0)
+    expect(screen.getByText(/pre-registered SHHS family/i)).toBeInTheDocument()
+    expect(screen.getByText('Limitations')).toBeInTheDocument()
+    expect(screen.queryByText('Where this comes from')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /hide details for sleep staging — shhs/i }))
+    expect(screen.queryByText('S-H3′')).not.toBeInTheDocument()
+  })
+
+  it('filters by scope and expands all visible details', async () => {
+    renderBench()
+    await screen.findByText('31.3%')
+    expect(screen.getByTestId('bench-section-shhs')).toBeInTheDocument()
+    expect(screen.getByTestId('bench-section-device')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /^exploratory/i }))
+    expect(screen.queryByTestId('bench-section-shhs')).not.toBeInTheDocument()
+    expect(screen.getByTestId('bench-section-device')).toBeInTheDocument()
+    expect(screen.getByText('500/500')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /show all details/i }))
     expect(screen.getByText(/Power saving mattered/i)).toBeInTheDocument()
-    expect(screen.getByText('docs/research/results-shhs.md')).toBeInTheDocument()
-    expect(screen.getByText(/Recorded evidence/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /hide all details/i })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /^confirmatory/i }))
+    expect(screen.getByTestId('bench-section-shhs')).toBeInTheDocument()
+    expect(screen.queryByTestId('bench-section-device')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /^all/i }))
+    expect(screen.getByTestId('bench-section-device')).toBeInTheDocument()
   })
 
   it('reports unavailable committed evidence without inventing sections', async () => {

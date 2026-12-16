@@ -119,8 +119,8 @@ export function LiveSlice() {
 
   return <section className="bench-live" aria-labelledby="bench-live-title">
     <div className="bench-live-head">
-      <h2 id="bench-live-title">Optional: run a live local slice</h2>
-      <p>Replay a short slice of real processed windows through the edge–cloud runtime on this machine. The service is separate, opt-in and only listens on localhost.</p>
+      <h2 id="bench-live-title">Run the live replay yourself</h2>
+      <p>The main event: replay a short slice of real processed windows through the edge–cloud runtime on this machine. The service is separate, opt-in and only listens on localhost. If it is not running, the committed results below still work.</p>
     </div>
     <div className="bench-live-notice">
       <strong>Accelerated localhost replay.</strong> This is a functional slice only — not a certified deployment or a statistical result.
@@ -137,7 +137,7 @@ export function LiveSlice() {
 
     {serviceError && !config && <div className="bench-fallback" data-testid="bench-live-fallback">
       <strong>Local replay service is not connected.</strong>
-      <span>Recorded evidence remains available above. To enable the live slice, start the optional service as described in <code>docs/evaluator-bench.md</code>.</span>
+      <span>Committed results remain available below. To enable the live slice, start the optional service as described in <code>docs/evaluator-bench.md</code>.</span>
     </div>}
 
     {config && <div className="bench-live-body">

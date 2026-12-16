@@ -11,14 +11,16 @@ export function Bench() {
       <div>
         <div className="eyebrow">KAI <span className="slash">/</span> EVALUATOR BENCH</div>
         <h1>Test the trade-off yourself</h1>
-        <p className="subtitle">An interactive, plain-language bench for SDG 9 evaluators: inspect the committed experimental results, then optionally replay a short slice of real local windows to see how the system trades data, latency and risk.</p>
+        <p className="subtitle">Start with a real short replay on this machine, then check the committed experimental results behind it. Plain language for SDG 9 evaluators; nothing here is a certified deployment or a statistical result.</p>
       </div>
     </div>
+
+    <LiveSlice />
 
     <section className="bench-recorded" aria-labelledby="bench-recorded-title">
       <div className="bench-section-head">
         <h2 id="bench-recorded-title">What the committed experiments show</h2>
-        <p>These are recorded results loaded read-only from the repository. Nothing on this page re-runs them.</p>
+        <p>Committed results are loaded read-only from the repository. Filter by scope or open a card for its hypotheses, limitations and sources.</p>
       </div>
       <EvidenceCards
         evidence={evidence.data}
@@ -51,7 +53,5 @@ export function Bench() {
       </div>
       <p className="bench-claim-note">Claims are scoped to the evidence shown: SHHS is confirmatory only for its pre-registered family, while Sleep-EDF, device and live slices are exploratory. Failed or unsupported checks remain visible above.</p>
     </section>
-
-    <LiveSlice />
   </div>
 }

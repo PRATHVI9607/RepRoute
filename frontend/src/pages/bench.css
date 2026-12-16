@@ -79,3 +79,13 @@
   .bench-connect-row input, .bench-controls select { min-width: 0; width: 100%; }
   .bench-connect-row label { width: 100%; }
 }
+
+.bench-evidence-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.bench-filter { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.bench-filter-button { padding: 7px 12px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--text-secondary); font-size: var(--font-meta); font-weight: 600; cursor: pointer; }
+.bench-filter-button:hover { border-color: var(--accent); color: var(--text); }
+.bench-filter-active { border-color: var(--accent); background: var(--accent); color: #fff; }
+.bench-details-toggle { margin-top: 4px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-raised); color: var(--text-secondary); font-size: var(--font-meta); font-weight: 600; cursor: pointer; }
+.bench-details-toggle:hover { border-color: var(--accent); color: var(--text); }
+.bench-details-toggle:focus-visible, .bench-filter-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bench-card-details { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
