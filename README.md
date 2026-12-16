@@ -359,7 +359,7 @@ RepRoute evaluates network behavior across a three-tiered emulation infrastructu
 
 ## 🖥 Research Dashboard (Read-Only)
 
-The `backend/` (FastAPI) and `frontend/` (React + TypeScript + Vite) directories provide a read-only research dashboard for inspecting registries, E1 profiles, E2/E3 results, live Pi streams (`/api/live`), Sleep-EDF night replays, and bandwidth what-if analyses.
+The `backend/` (FastAPI) and `frontend/` (React + TypeScript + Vite) directories provide a read-only research dashboard for inspecting registries, E1 profiles, E2/E3 results, live Pi streams (`/api/live`), Sleep-EDF night replays, and bandwidth what-if analyses. The [Evaluator Bench](docs/evaluator-bench.md) at `/bench` combines those committed results with an optional, separate localhost replay slice for evaluators.
 
 ### One-Command Launch
 ```bash

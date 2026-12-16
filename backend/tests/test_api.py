@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -456,6 +457,120 @@ def test_context_results_missing_is_404(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(repository, "DATA_ROOT", tmp_path)
     assert client.get("/api/context-results").status_code == 404
     assert client.get("/api/demo/night").status_code == 404
+
+
+def test_bench_evidence_exposes_committed_shhs_results(work) -> None:
+    response = client.get("/api/bench/evidence")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "available"
+    assert "Recorded evidence only" in body["notice"]
+    assert body["unavailable"] == []
+    sections = {section["id"]: section for section in body["sections"]}
+    assert list(sections) == ["shhs", "sleepedf", "device"]
+
+    for section in body["sections"]:
+        for source in section["sources"]:
+            assert not source.startswith("/")
+            assert ".." not in source
+
+    shhs = sections["shhs"]
+    assert shhs["status"] == "confirmatory"
+    hypotheses = {row["hypothesis"]: row for row in shhs["hypotheses"]}
+    assert hypotheses["S-H2a"]["verdict"] == "supported"
+    assert hypotheses["S-H5"]["verdict"] == "supported"
+    assert hypotheses["S-H6"]["verdict"] == "supported"
+    assert hypotheses["S-H3′"]["verdict"] == "not supported"
+    assert hypotheses["S-H2a"]["holm_p"] == "0.0136"
+    shhs_metrics = {metric["label"]: metric for metric in shhs["metrics"]}
+    cost = shhs_metrics["Lower total cost vs best single family"]
+    assert cost["value"] == "31.3%"
+    assert "30.1" in cost["detail"]
+    assert "33.9" in cost["detail"]
+    assert "docs/research/results-shhs.md" in shhs["sources"]
+    assert "transfer/shhs/experiments/e5/summary.json" in shhs["sources"]
+    assert shhs_metrics["Cost on a slow edge (vs B4 and raw edge)"]["value"] == "not supported"
+    assert "cost-budget" not in json.dumps(shhs)
+    shhs_caveats = " ".join(shhs["caveats"])
+    assert "non-inferiority" in shhs_caveats
+    assert "+1 pp" in shhs_caveats
+    assert "50% margin" in shhs_caveats
+    assert "α = 0.02 was chosen after seeing other datasets" in shhs_caveats
+
+
+def test_bench_evidence_exposes_exploratory_sleep_and_device_results(work) -> None:
+    body = client.get("/api/bench/evidence").json()
+    sections = {section["id"]: section for section in body["sections"]}
+
+    sleep = sections["sleepedf"]
+    assert sleep["status"] == "exploratory"
+    sleep_metrics = {metric["label"]: metric for metric in sleep["metrics"]}
+    assert sleep_metrics["Night macro-F1 (two-sided vs raw)"]["value"] == "73.3% vs 72.0%"
+    assert sleep_metrics["Wire data"]["value"] == "15,283 B"
+    assert "54,027 B" in sleep_metrics["Wire data"]["detail"]
+    assert "71.7%" in sleep_metrics["Wire data"]["detail"]
+    assert any("one night" in caveat.lower() for caveat in sleep["caveats"])
+    assert "kai_cdc" in sleep["summary"]
+    assert "b14" in sleep_metrics["Wire data"]["detail"]
+    assert "decision frame" in sleep_metrics["Wire data"]["detail"]
+    assert any("separate recorded" in caveat.lower() for caveat in sleep["caveats"])
+
+    device = sections["device"]
+    assert device["status"] == "exploratory"
+    device_metrics = {metric["label"]: metric for metric in device["metrics"]}
+    assert device_metrics["Soak delivery"]["value"] == "500/500"
+    assert "17.0 ms" in device_metrics["Soak delivery"]["detail"]
+    assert "23.5 ms" in device_metrics["Soak delivery"]["detail"]
+    assert device_metrics["Fault recovery"]["value"] == "4/4 pass"
+    assert "19.1" in device_metrics["Fault recovery"]["detail"]
+    assert "51.0" in device_metrics["Fault recovery"]["detail"]
+    assert "74.7" in device_metrics["mTLS vs plain TCP"]["detail"]
+    assert device_metrics["Simulator latency check"]["value"] == "not met"
+    assert "0.323" in device_metrics["Simulator latency check"]["detail"]
+    assert device_metrics["Cloud load at K=32"]["value"] == "1,593 windows/s"
+    assert "15.4%" in device_metrics["Cloud load at K=32"]["detail"]
+    caveat_text = " ".join(device["caveats"]).lower()
+    assert "power saving" in caveat_text
+    assert "exploratory" in caveat_text
+
+
+def test_bench_evidence_reports_missing_artifacts_as_unavailable(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(repository, "DATA_ROOT", tmp_path)
+    body = client.get("/api/bench/evidence").json()
+    assert body["status"] == "unavailable"
+    assert body["sections"] == []
+    assert {item["id"] for item in body["unavailable"]} == {"shhs", "sleepedf", "device"}
+    assert str(tmp_path) not in str(body)
+
+
+def test_bench_evidence_handles_unreadable_shhs_report(monkeypatch, tmp_path) -> None:
+    report = tmp_path / "docs/research/results-shhs.md"
+    report.parent.mkdir(parents=True, exist_ok=True)
+    report.write_bytes(b"\xff\xfe not utf-8")
+    monkeypatch.setattr(repository, "DATA_ROOT", tmp_path)
+    response = client.get("/api/bench/evidence")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "unavailable"
+    assert body["sections"] == []
+    assert {item["id"] for item in body["unavailable"]} == {"shhs", "sleepedf", "device"}
+
+
+def test_bench_evidence_partial_when_some_artifacts_are_missing(monkeypatch, tmp_path) -> None:
+    import shutil
+
+    for relative in (
+        "docs/research/results-shhs.md",
+        "transfer/shhs/experiments/e5/summary.json",
+    ):
+        target = tmp_path / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(FIXTURE_WORK / relative, target)
+    monkeypatch.setattr(repository, "DATA_ROOT", tmp_path)
+    body = client.get("/api/bench/evidence").json()
+    assert body["status"] == "partial"
+    assert [section["id"] for section in body["sections"]] == ["shhs"]
+    assert {item["id"] for item in body["unavailable"]} == {"sleepedf", "device"}
 
 
 def test_demo_night_is_served_from_the_fixture(work) -> None:

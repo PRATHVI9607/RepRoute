@@ -1,4 +1,5 @@
 import type { ArtifactsResponse, Overview, SearchResponse } from '../types/api'
+import type { BenchEvidence } from '../types/bench'
 import type { LiveData } from '../types/live'
 import type { Confirmatory, ContextResults, DeltaResults, DemoStream, DemoSummary, NightData, WhatIf } from '../types/demo'
 const base = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000/api'
@@ -18,6 +19,7 @@ export const api = {
   demoStream: (policy: string) => get<DemoStream>(`/demo/stream/${encodeURIComponent(policy)}`),
   demoNight: () => get<NightData>('/demo/night'),
   contextResults: () => get<ContextResults>('/context-results'),
+  benchEvidence: () => get<BenchEvidence>('/bench/evidence'),
   bandwidthWhatIf: (dataset: string, experiment: string, deadlineMs: number) => get<WhatIf>(`/bandwidth-whatif?dataset=${encodeURIComponent(dataset)}&experiment=${encodeURIComponent(experiment)}&deadline_ms=${deadlineMs}`),
   live: (windowS = 300) => get<LiveData>(`/live?window_s=${windowS}`),
   deltaResults: () => get<DeltaResults>('/delta-results'),

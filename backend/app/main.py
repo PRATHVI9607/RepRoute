@@ -1503,6 +1503,10 @@ _VERDICT_COLUMNS = ("hypothesis", "threshold", "p", "holm_p", "nb_p", "verdict")
 
 @app.get("/api/confirmatory/{dataset}")
 def confirmatory(dataset: str) -> dict[str, Any]:
+    return _confirmatory_payload(dataset)
+
+
+def _confirmatory_payload(dataset: str) -> dict[str, Any]:
     if not re.fullmatch(r"[a-z0-9_]+", dataset):
         raise HTTPException(422, detail="Invalid dataset name.")
     path = repo.safe_path(repo.DATA_ROOT, Path("docs/research") / f"results-{dataset}.md")
@@ -1590,6 +1594,318 @@ def bandwidth_whatif(
         "options": options,
         "source": repo.display_path(path),
         **body,
+    }
+
+
+# ---- Evaluator bench: committed evidence only (read-only) ---------------------------------------
+def _artifact_path(relative: str) -> Path | None:
+    path = repo.safe_path(repo.DATA_ROOT, relative)
+    return path if path is not None and path.is_file() else None
+
+
+def _artifact_json(relative: str) -> dict[str, Any] | None:
+    path = _artifact_path(relative)
+    value = repo.read_json(path) if path is not None else None
+    return value if isinstance(value, dict) else None
+
+
+def _artifact_text(relative: str) -> str | None:
+    path = _artifact_path(relative)
+    if path is None:
+        return None
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return None
+
+
+def _bench_shhs_section() -> tuple[dict[str, Any] | None, str | None]:
+    try:
+        confirm = _confirmatory_payload("shhs")
+    except (HTTPException, OSError, UnicodeError):
+        return None, "Committed SHHS confirmatory table is not available."
+    e5 = _artifact_json("transfer/shhs/experiments/e5/summary.json")
+    if e5 is None:
+        return None, "Committed SHHS E5 summary is not available."
+    try:
+        reduction = float(e5["H5/cost_reduction_vs_best_family"]) * 100.0
+        ci_lo = float(e5["H5/ci_lo"]) * 100.0
+        ci_hi = float(e5["H5/ci_hi"]) * 100.0
+    except (KeyError, TypeError, ValueError):
+        return None, "Committed SHHS E5 summary is malformed."
+    rows = {row["hypothesis"]: row for row in confirm["rows"]}
+    hypotheses = [
+        {
+            "hypothesis": row["hypothesis"],
+            "verdict": row["verdict"],
+            "p": row["p"],
+            "holm_p": row["holm_p"],
+        }
+        for row in confirm["rows"]
+    ]
+
+    def hypothesis_metric(hypothesis: str, label: str, prefix: str) -> dict[str, str]:
+        row = rows.get(hypothesis, {"p": "—", "holm_p": "—", "verdict": "not available"})
+        return {
+            "label": label,
+            "value": row["verdict"],
+            "detail": f"{prefix} · p={row['p']}, Holm p={row['holm_p']}",
+        }
+
+    metrics = [
+        {
+            "label": "Lower total cost vs best single family",
+            "value": f"{reduction:.1f}%",
+            "detail": f"95% CI {ci_lo:.1f}–{ci_hi:.1f}% · E5 over {e5.get('n_folds', '—')} folds",
+        },
+        hypothesis_metric("S-H2a", "Risk inside α + 1 pp", "S-H2a"),
+        hypothesis_metric("S-H6", "Cheaper certified escalation at α = 0.02", "S-H6"),
+        hypothesis_metric("S-H3′", "Cost on a slow edge (vs B4 and raw edge)", "S-H3′"),
+    ]
+    section = {
+        "id": "shhs",
+        "title": "Sleep staging — SHHS",
+        "status": "confirmatory",
+        "summary": f"On the pre-registered SHHS family, certified selection reduced total cost "
+        f"by {reduction:.1f}% versus the best single family. S-H2a met its +1 pp non-inferiority "
+        "margin and S-H6 met its α = 0.02 threshold with a 50% margin; the slow-edge cost "
+        "hypothesis S-H3′ was not supported.",
+        "metrics": metrics,
+        "hypotheses": hypotheses,
+        "caveats": [
+            "Confirmatory only for the pre-registered SHHS family; the slow-edge cost "
+            "hypothesis S-H3′ was not supported.",
+            "S-H2a is a +1 pp non-inferiority check, not evidence that expected risk ≤ α.",
+            "S-H6 uses a 50% margin and α = 0.02 was chosen after seeing other datasets; "
+            "passing it does not show expected risk ≤ α.",
+            "Exploratory device/load results do not change any pre-registered verdict.",
+        ],
+        "sources": [
+            "docs/research/results-shhs.md",
+            "transfer/shhs/experiments/e5/summary.json",
+        ],
+    }
+    return section, None
+
+
+def _bench_sleepedf_section() -> tuple[dict[str, Any] | None, str | None]:
+    night = _artifact_json("experiments/demo/night-sleepedf.json")
+    summary = _artifact_json("experiments/demo/summary.json")
+    if night is None or summary is None:
+        return None, "Committed Sleep-EDF night/demo files are not available."
+    try:
+        f_raw = float(night["night_macro_f1"]["f_raw"]) * 100.0
+        two_sided = float(night["night_macro_f1"]["two_sided"]) * 100.0
+        wire_bytes = int(night["wire_bytes_total"])
+        summary_windows = int(summary["n_windows"])
+        b14_total = int(summary["policies"]["b14"]["wire_bytes_total"])
+        n_windows = int(night["n_windows"])
+        if summary_windows <= 0:
+            raise ValueError("demo summary has no windows")
+        # b14 sends one 29-byte decision frame per window; normalize if a fixture covers a
+        # shorter slice than the committed night.
+        raw_bytes = round(b14_total / summary_windows * n_windows)
+    except (KeyError, TypeError, ValueError):
+        return None, "Committed Sleep-EDF night/demo data is malformed."
+    saved_pct = (1.0 - wire_bytes / raw_bytes) * 100.0 if raw_bytes else 0.0
+    section = {
+        "id": "sleepedf",
+        "title": "Sleep staging — one Sleep-EDF night",
+        "status": "exploratory",
+        "summary": "One held-out Sleep-EDF night: the two-sided head raised night macro-F1 "
+        "slightly in the stored replay, and the separate stored kai_cdc replay sent far fewer "
+        "bytes than b14 sending one decision frame per window. Illustrative only.",
+        "metrics": [
+            {
+                "label": "Night macro-F1 (two-sided vs raw)",
+                "value": f"{two_sided:.1f}% vs {f_raw:.1f}%",
+                "detail": f"One night, {n_windows:,} windows; exploratory stored replay",
+            },
+            {
+                "label": "Wire data",
+                "value": f"{wire_bytes:,} B",
+                "detail": f"Stored kai_cdc replay vs {raw_bytes:,} B for b14 sending one "
+                f"decision frame per window ({saved_pct:.1f}% less)",
+            },
+        ],
+        "hypotheses": [],
+        "caveats": [
+            "One night only; the two-sided macro-F1 head and the kai_cdc byte trace are "
+            "separate recorded artifacts and this exploratory slice does not certify a result.",
+            "Sleep-EDF is not SHHS and does not change the SHHS confirmatory verdicts.",
+        ],
+        "sources": [
+            "experiments/demo/night-sleepedf.json",
+            "experiments/demo/summary.json",
+        ],
+    }
+    return section, None
+
+
+def _parse_faults(text: str) -> tuple[int, int, list[float]]:
+    total = passed = 0
+    times: list[float] = []
+    for line in text.splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) == 4 and cells[1] in {"PASS", "FAIL"}:
+            total += 1
+            if cells[1] == "PASS":
+                passed += 1
+                match = re.match(r"([0-9]+(?:\.[0-9]+)?)\s*s", cells[2])
+                if match:
+                    times.append(float(match.group(1)))
+    return passed, total, times
+
+
+def _parse_tls_latencies(text: str) -> tuple[list[float], list[float]]:
+    plain: list[float] = []
+    tls: list[float] = []
+    for line in text.splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) >= 5 and cells[0].startswith(("plain run", "tls run")):
+            try:
+                value = float(cells[4])
+            except ValueError:
+                continue
+            (plain if cells[0].startswith("plain") else tls).append(value)
+    return plain, tls
+
+
+def _bench_device_section() -> tuple[dict[str, Any] | None, str | None]:
+    soak = _artifact_json("experiments/pi/2026-12-10/soak-both-ps-off/soak.json")
+    faults = _artifact_text("experiments/pi/2026-12-10/fault-report.md")
+    tls = _artifact_text("experiments/pi/2026-12-10/tls-overhead.md")
+    e7 = _artifact_json("experiments/pi/2026-12-10/e7-both-ps-off/e7-pi.json")
+    load = _artifact_json("experiments/load/2026-12-10/load.json")
+    if soak is None or faults is None or tls is None or e7 is None or load is None:
+        return None, "Committed Raspberry Pi/load evidence files are not available."
+    metrics: list[dict[str, str]] = []
+    try:
+        health = soak["health"]
+        run = soak["runs"][0]
+        windows = int(run["windows"])
+        delivered = int(run["delivered"])
+        hours = float(health["hours"])
+        p50 = float(run["latency_p50_ms"])
+        p95 = float(run["latency_p95_ms"])
+        misses = int(run["deadline_misses"])
+        metrics.append(
+            {
+                "label": "Soak delivery",
+                "value": f"{delivered}/{windows}",
+                "detail": f"{hours:.2f} h with Wi-Fi power saving off · median {p50:.1f} ms · "
+                f"p95 {p95:.1f} ms · {misses} late",
+            }
+        )
+    except (KeyError, IndexError, TypeError, ValueError):
+        pass
+    passed, total, fault_times = _parse_faults(faults)
+    if total:
+        resume = (
+            f"{min(fault_times):.1f}–{max(fault_times):.1f} s" if fault_times else "recorded"
+        )
+        metrics.append(
+            {
+                "label": "Fault recovery",
+                "value": f"{passed}/{total} pass",
+                "detail": f"resumed in {resume} after {total} injected faults (cloud stop, "
+                "Wi-Fi loss, reboot, late cloud)",
+            }
+        )
+    plain, tls_p50 = _parse_tls_latencies(tls)
+    if plain and tls_p50:
+        metrics.append(
+            {
+                "label": "mTLS vs plain TCP",
+                "value": "small overhead in these runs"
+                if abs(max(tls_p50) - max(plain)) < 5
+                else "inconclusive",
+                "detail": f"median p50 {min(plain):.1f}–{max(plain):.1f} ms plain TCP vs "
+                f"{min(tls_p50):.1f}–{max(tls_p50):.1f} ms TLS across {len(tls_p50)} small runs",
+            }
+        )
+    try:
+        measured = e7["des_rtt_measured"]
+        gap = float(measured["max_p50_rel_gap"])
+        agreement = float(measured["min_selection_agreement"])
+        metrics.append(
+            {
+                "label": "Simulator latency check",
+                "value": "met" if gap <= 0.10 and agreement >= 0.85 else "not met",
+                "detail": f"max relative p50 gap {gap:.3f} vs 0.10 exploratory rule; "
+                f"selection agreement {agreement * 100.0:.0f}%",
+            }
+        )
+    except (KeyError, TypeError, ValueError):
+        pass
+    try:
+        row = next(row for row in load["rows"] if int(row["k"]) == 32)
+        throughput = float(row["windows_per_s"])
+        delivered_pct = float(row["delivered_pct"])
+        cpu_pct = float(row["cloud_cpu_pct"])
+        metrics.append(
+            {
+                "label": "Cloud load at K=32",
+                "value": f"{throughput:,.0f} windows/s",
+                "detail": f"K={int(row['k'])} simulated edges · {delivered_pct:.0f}% delivered · "
+                f"{cpu_pct:.1f}% of one core",
+            }
+        )
+    except (KeyError, StopIteration, TypeError, ValueError):
+        pass
+    if not metrics:
+        return None, "Committed Raspberry Pi/load evidence could not be parsed."
+    section = {
+        "id": "device",
+        "title": "Device, link and load — Raspberry Pi 4",
+        "status": "exploratory",
+        "summary": "Exploratory product-readiness runs on one Raspberry Pi and one home network. "
+        "They are useful engineering signals, not confirmatory results.",
+        "metrics": metrics,
+        "hypotheses": [],
+        "caveats": [
+            "Exploratory, not pre-registered; one Pi and one home network; short runs.",
+            "Power saving mattered: the 2.13 h soak with defaults on saw Wi-Fi disconnects and "
+            "deadline misses; 0.71 h with power saving off delivered 500/500, which is not proof "
+            "that drops are gone.",
+            "The simulator-vs-Pi latency rule failed in all three runs (exploratory H7).",
+        ],
+        "sources": [
+            "experiments/pi/2026-12-10/soak-both-ps-off/soak.json",
+            "experiments/pi/2026-12-10/fault-report.md",
+            "experiments/pi/2026-12-10/tls-overhead.md",
+            "experiments/pi/2026-12-10/e7-both-ps-off/e7-pi.json",
+            "experiments/load/2026-12-10/load.json",
+        ],
+    }
+    return section, None
+
+
+@app.get("/api/bench/evidence")
+def bench_evidence() -> dict[str, Any]:
+    """Recorded, committed results for the evaluator bench; never re-runs anything."""
+    builders = (
+        ("shhs", _bench_shhs_section),
+        ("sleepedf", _bench_sleepedf_section),
+        ("device", _bench_device_section),
+    )
+    sections = []
+    unavailable = []
+    for section_id, builder in builders:
+        section, reason = builder()
+        if section is None:
+            unavailable.append(
+                {"id": section_id, "reason": reason or "Committed evidence is not available."}
+            )
+        else:
+            sections.append(section)
+    status = "unavailable" if not sections else "partial" if unavailable else "available"
+    return {
+        "status": status,
+        "notice": "Recorded evidence only; nothing is re-run by this endpoint. Confirmatory and "
+        "exploratory labels follow the source artifacts.",
+        "sections": sections,
+        "unavailable": unavailable,
     }
 
 

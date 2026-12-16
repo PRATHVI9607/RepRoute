@@ -1,5 +1,5 @@
 # One-command shortcuts. Everything runs in the locked uv environment.
-.PHONY: pi-up pi-down pi-status pi-logs docker-loop setup setup-gpu verify lint types tests check data folds profile experiments figures report paper-artifacts mini-paper demo demo-replay
+.PHONY: pi-up pi-down pi-status pi-logs docker-loop setup setup-gpu verify lint types tests check data folds profile experiments figures report paper-artifacts mini-paper demo demo-replay bench-service
 
 setup:            ## CPU-only lab environment (the default, PRD §10)
 	uv sync --extra lab --extra cpu --all-groups --frozen
@@ -41,6 +41,16 @@ mini-paper:       ## tiny synthetic end-to-end run used by the nightly CI job
 	uv run --no-sync pytest tests/golden -m slow -q -n 0 --no-cov
 demo-replay:      ## replay one Sleep-EDF test night through the real edge/cloud runtime (ADR 0033), writes experiments/demo/
 	KAI_WORK=transfer/sleepedf nice -n 10 uv run --no-sync python scripts/demo.py
+BENCH_ORIGIN ?= http://localhost:5173
+BENCH_PORT ?= 8766
+bench-service:   ## optional live replay service for /bench (:8766; needs REPROUTE_BENCH_TOKEN, BENCH_WINDOWS, BENCH_BUNDLE, BENCH_OUT)
+	@test -n "$$REPROUTE_BENCH_TOKEN" || (echo "Set REPROUTE_BENCH_TOKEN to a local secret" >&2; exit 1)
+	@test -n "$(BENCH_WINDOWS)" || (echo "Set BENCH_WINDOWS to a processed WindowSet .npz" >&2; exit 1)
+	@test -n "$(BENCH_BUNDLE)" || (echo "Set BENCH_BUNDLE to a compatible bundle directory" >&2; exit 1)
+	@test -n "$(BENCH_OUT)" || (echo "Set BENCH_OUT to a new output root directory" >&2; exit 1)
+	mkdir -p "$(BENCH_OUT)"
+	REPROUTE_BENCH_TOKEN="$$REPROUTE_BENCH_TOKEN" uv run --locked --no-sync --with fastapi --with uvicorn python -m scripts.bench_service --dataset "$(BENCH_WINDOWS)" --bundle "$(BENCH_BUNDLE)" --output-root "$(BENCH_OUT)" --origin "$(BENCH_ORIGIN)" --port "$(BENCH_PORT)"
+
 REPROUTE_REPLAY_TOKEN ?= $(REPLAY_TOKEN)
 export REPROUTE_REPLAY_TOKEN
 demo:             ## dashboard: API :8000 + UI :5173; the SHHS replay service :8765 only if REPLAY_TOKEN is set (needs REPLAY_IN, REPLAY_OUT)
