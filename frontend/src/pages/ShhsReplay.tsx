@@ -3,12 +3,21 @@ import { replayApi } from '../services/replay'
 import type { ReplayInput, ReplayStatus } from '../services/replay'
 import './ShhsReplay.css'
 
-const initial: ReplayInput = {
-  windows: '', bundle: '', output: '', participant_index: 0, count: 10, period_ms: 20,
-}
+const env = import.meta.env
+// a new output directory every run: the service refuses to reuse one
+const freshOutput = () => `run-${new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-')}`
+// make demo-all passes these (paths relative to the service roots, a held-out participant index)
+const initial = (): ReplayInput => ({
+  windows: env.VITE_REPLAY_WINDOWS ?? '',
+  bundle: env.VITE_REPLAY_BUNDLE ?? '',
+  output: freshOutput(),
+  participant_index: Number(env.VITE_REPLAY_PARTICIPANT ?? 0) || 0,
+  count: env.VITE_REPLAY_WINDOWS ? 300 : 10,
+  period_ms: 20,
+})
 
 export function ShhsReplay() {
-  const [token, setToken] = useState('')
+  const [token, setToken] = useState(env.VITE_REPLAY_TOKEN ?? '')
   const [form, setForm] = useState(initial)
   const [status, setStatus] = useState<ReplayStatus>({ state: 'idle' })
   const [error, setError] = useState('')
@@ -24,7 +33,9 @@ export function ShhsReplay() {
     const refresh = async () => {
       try {
         const next = await replayApi.current(token)
-        if (!cancelled) setStatus(next)
+        if (cancelled) return
+        setStatus(next)
+        if (next.state === 'completed' || next.state === 'failed') setForm(previous => ({ ...previous, output: freshOutput() }))
       } catch {
         if (!cancelled) { setError('Replay service unavailable. Check that it is running locally.'); setStatus({ state: 'idle' }) }
       }

@@ -1,5 +1,5 @@
 # One-command shortcuts. Everything runs in the locked uv environment.
-.PHONY: pi-up pi-down pi-status pi-logs docker-loop setup setup-gpu verify lint types tests check data folds profile experiments figures report paper-artifacts mini-paper demo demo-replay demo-pack demo-cloud demo-edge bench-service
+.PHONY: pi-up pi-down pi-status pi-logs docker-loop setup setup-gpu verify lint types tests check data folds profile experiments figures report paper-artifacts mini-paper demo demo-replay demo-pack demo-cloud demo-edge demo-all bench-service
 
 setup:            ## CPU-only lab environment (the default, PRD §10)
 	uv sync --extra lab --extra cpu --all-groups --frozen
@@ -55,6 +55,8 @@ demo-pack:        ## stage the HAR bundle + 500 test windows in dist-pi/demo (TL
 	TLS=$(TLS) scripts/demo_link.sh pack
 demo-cloud:       ## demo cloud: prints one line per window; the Live edge page shows the same stream
 	scripts/demo_link.sh cloud
+demo-all:         ## everything in one go: one terminal window each for dashboard, cloud, bench service, edge (N=, PERIOD_MS=, BENCH=0)
+	N=$(N) PERIOD_MS=$(PERIOD_MS) scripts/demo_all.sh
 demo-edge:        ## demo edge: CLOUD=<cloud laptop ip> (default 127.0.0.1), PERIOD_MS=1000
 	CLOUD=$(CLOUD) PERIOD_MS=$(PERIOD_MS) scripts/demo_link.sh edge
 TLS ?= 0

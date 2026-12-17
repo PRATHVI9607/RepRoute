@@ -12,7 +12,7 @@ from kai.contracts.representation import REP_CODES
 
 @pytest.mark.parametrize(
     ("field", "value"),
-    [("count", 0), ("count", 31), ("alpha", 1.5), ("shape_bps", 123.0)],
+    [("count", 0), ("count", 2001), ("alpha", 1.5), ("shape_bps", 123.0)],
 )
 def test_load_inputs_validates_before_reading(field: str, value: object, tmp_path: Path) -> None:
     kwargs = {"count": 10, "alpha": 0.05, "shape_bps": 1000000.0}

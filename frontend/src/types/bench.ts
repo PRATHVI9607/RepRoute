@@ -40,7 +40,9 @@ export interface BenchConfig {
   units: number[]
   alphas: number[]
   link_rates_bps: number[]
-  counts: number[]
+  unit_windows: number[]
+  test_units?: number[]
+  max_count: number
   period_ms: number
   selector: string
   notice: string

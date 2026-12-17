@@ -1,6 +1,6 @@
-# Evaluator Lab Bench Implementation Plan
+# Replay Bench Implementation Plan
 
-**Goal:** Add an additive, plain-language evaluator bench (`/bench`) that combines committed real evidence with an optional, separate localhost replay of real Paderborn bearing windows.
+**Goal:** Add an additive, plain-language replay bench (`/bench`) that combines committed real evidence with an optional, separate localhost replay of real Paderborn bearing windows.
 
 **Architecture:** The existing read-only backend gets one new GET endpoint, `/api/bench/evidence`, that summarizes committed SHHS/Sleep-EDF/Pi/load artifacts with explicit status and provenance. A new opt-in localhost service (`scripts/bench_service.py`) uses a real runtime worker (`scripts/bench_replay.py`) and exposes only bounded controls (unit, α, link rate, window count). The frontend bench page renders recorded evidence even when the local service is not running, and renders live results only from the real service.
 
@@ -84,7 +84,7 @@ Sections:
 
 ---
 
-## Task 3 — Evaluator bench frontend (recorded evidence + optional live slice)
+## Task 3 — Replay bench frontend (recorded evidence + optional live slice)
 
 **Files:**
 - Modify: `frontend/src/types/demo.ts` (or new `types/bench.ts`) with `BenchEvidence`, `BenchSection`, `BenchMetric`, `BenchEvidenceHypothesis`, `BenchConfig`, `BenchRunInput`, `BenchRunStatus`, `BenchRow`.
@@ -93,12 +93,12 @@ Sections:
 - Create: `frontend/src/pages/Bench.tsx`, `frontend/src/pages/Bench.css`.
 - Create: `frontend/src/components/bench/LiveSlice.tsx` (optional live panel) and `frontend/src/components/bench/EvidenceCards.tsx` (recorded evidence display).
 - Modify: `frontend/src/main.tsx` — lazy `Bench`, route `path="bench"` before fallback.
-- Modify: `frontend/src/layouts/AppShell.tsx` — nav item `{ to: '/bench', label: 'Evaluator Bench', icon: Microscope }` (import lucide icon).
+- Modify: `frontend/src/layouts/AppShell.tsx` — nav item `{ to: '/bench', label: 'Replay Bench', icon: Microscope }` (import lucide icon).
 - Modify: `frontend/e2e/pages.spec.ts` — add `/bench` route to list.
 - Create: `frontend/tests/bench.test.tsx`.
 
 **UI behavior:**
-- Header: plain-language title "Test the trade-off yourself", subtitle explains bench is for evaluators and promotes SDG 9 industry/efficiency/cost without overclaiming.
+- Header: plain-language title "Test the trade-off yourself", subtitle explains the bench and its industry/efficiency/cost relevance without overclaiming.
 - Recorded evidence section always rendered from `/api/bench/evidence`: loading/error/unavailable states; each section card with status badge (Confirmatory/Exploratory), summary, metric tiles, SHHS hypotheses table, caveats list, sources in monospace. Show missing artifact reasons if partial/unavailable.
 - Interpretation strip: "Why this matters for industry" with three plain-language cards (industry, efficiency, cost) linked to evidence labels.
 - Optional local live slice panel:
@@ -122,7 +122,7 @@ Sections:
 
 **Files:**
 - Modify: `Makefile` — add optional `bench-service` target reading `REPROUTE_BENCH_TOKEN` from environment, creating `BENCH_OUT`, running `scripts.bench_service` on port 8766 with configured dataset/bundle/origin. Fail with clear message if token unset.
-- Create: `docs/evaluator-bench.md` — evaluator-oriented walkthrough, offline vs optional live slice, exact commands, security/limitations (localhost, token, no independent security review, functional only, Paderborn local artifacts are not committed), data provenance, and caveats about SHHS confirmatory family vs exploratory Pi/load.
+- Create: `docs/bench.md` — walkthrough, offline vs optional live slice, exact commands, security/limitations (localhost, token, no independent security review, functional only, Paderborn local artifacts are not committed), data provenance, and caveats about SHHS confirmatory family vs exploratory Pi/load.
 - Optionally add link in `README.md` only if it fits existing docs list; avoid unrelated edits.
 
 **Verification:**

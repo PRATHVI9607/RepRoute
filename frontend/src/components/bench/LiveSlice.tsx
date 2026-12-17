@@ -37,8 +37,11 @@ function runErrorMessage(error: unknown): string {
   return 'Local replay could not complete. Check that the local service is running and that the local inputs exist.'
 }
 
+// make demo-all passes the token it started the service with, so the page fills it in and connects
+const PRESET_TOKEN = import.meta.env.VITE_BENCH_TOKEN ?? ''
+
 export function LiveSlice() {
-  const [token, setToken] = useState('')
+  const [token, setToken] = useState(PRESET_TOKEN)
   const [config, setConfig] = useState<BenchConfig | null>(null)
   const [serviceError, setServiceError] = useState('')
   const [connecting, setConnecting] = useState(false)
@@ -56,6 +59,11 @@ export function LiveSlice() {
     return () => { alive.current = false }
   }, [])
 
+  const maxCount = config ? Math.min(config.max_count, config.unit_windows[unit ?? 0] ?? config.max_count) : 1
+  useEffect(() => {
+    if (PRESET_TOKEN) void connect()
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   const runningState = running || status.state === 'queued' || status.state === 'running'
 
   const connect = async () => {
@@ -67,10 +75,12 @@ export function LiveSlice() {
       const next = await benchApi.config(value)
       if (!alive.current) return
       setConfig(next)
-      setUnit(next.units[0] ?? null)
-      setAlpha(next.alphas[0] ?? 0.05)
-      setShapeBps(next.link_rates_bps[0] ?? 1000000)
-      setCount(next.counts[0] ?? 20)
+      // defaults: first held-out test unit, α 5 %, fastest link, 300 windows
+      const firstUnit = next.test_units?.[0] ?? next.units[0] ?? null
+      setUnit(firstUnit)
+      setAlpha(next.alphas.includes(0.05) ? 0.05 : next.alphas[0] ?? 0.05)
+      setShapeBps(Math.max(...next.link_rates_bps, 0) || 1000000)
+      setCount(Math.min(300, next.unit_windows[firstUnit ?? 0] ?? 300))
       setStatus({ state: 'idle' })
       setRunError('')
     } catch {
@@ -137,7 +147,7 @@ export function LiveSlice() {
 
     {serviceError && !config && <div className="bench-fallback" data-testid="bench-live-fallback">
       <strong>Local replay service is not connected.</strong>
-      <span>Committed results remain available below. To enable the live slice, start the optional service as described in <code>docs/evaluator-bench.md</code>.</span>
+      <span>Committed results remain available below. To enable the live slice, start the optional service as described in <code>docs/bench.md</code>.</span>
     </div>}
 
     {config && <div className="bench-live-body">
@@ -150,8 +160,8 @@ export function LiveSlice() {
       <p className="bench-live-note">{config.notice}</p>
       <div className="bench-controls">
         <label>Test unit
-          <select value={unit ?? ''} onChange={event => setUnit(Number(event.target.value))}>
-            {config.units.map(value => <option key={value} value={value}>Unit {value + 1}</option>)}
+          <select value={unit ?? ''} onChange={event => { const next = Number(event.target.value); setUnit(next); setCount(c => Math.min(c, config.unit_windows[next] ?? c)) }}>
+            {config.units.map(value => <option key={value} value={value}>Unit {value + 1}{config.test_units?.length ? (config.test_units.includes(value) ? ' (test, never seen)' : ' (seen in training)') : ''}</option>)}
           </select>
         </label>
         <label>Risk budget α
@@ -165,9 +175,9 @@ export function LiveSlice() {
           </select>
         </label>
         <label>Windows
-          <select value={count} onChange={event => setCount(Number(event.target.value))}>
-            {config.counts.map(value => <option key={value} value={value}>{value} windows</option>)}
-          </select>
+          <input type="number" min={1} max={maxCount} step={1} value={count}
+            onChange={event => setCount(Math.max(1, Math.min(maxCount, Math.floor(Number(event.target.value) || 1))))} />
+          <small>1 to {maxCount.toLocaleString('en-US')} for this unit</small>
         </label>
       </div>
       <p className="bench-controls-help">Risk budget α: the target for the expected rate of certified decisions that differ from the raw model (over many units, not per window). Link speed is the simulated connection capacity; slower links make timing tighter. Window count sets how many real windows from the chosen unit are replayed.</p>

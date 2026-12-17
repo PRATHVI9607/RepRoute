@@ -1,4 +1,4 @@
-"""Opt-in localhost service for the evaluator bench; start with python -m scripts.bench_service."""
+"""Opt-in localhost service for /bench; start with python -m scripts.bench_service."""
 
 from __future__ import annotations
 
@@ -66,7 +66,7 @@ class RunRequest(BaseModel):
     unit: int = Field(ge=0, le=100000)
     alpha: float = Field(gt=0, lt=1, allow_inf_nan=False)
     shape_bps: float = Field(gt=0, allow_inf_nan=False)
-    count: int = Field(ge=1, le=max(bench_replay.COUNTS))
+    count: int = Field(ge=1, le=bench_replay.MAX_COUNT)
 
 
 def _worker(dataset: Path, bundle: Path, out: Path, body: RunRequest) -> dict[str, Any]:
@@ -198,7 +198,7 @@ def create_app(
             body.unit not in controls["units"]
             or not any(abs(body.alpha - value) < 1e-12 for value in controls_alphas)
             or not any(abs(body.shape_bps - value) < 1e-9 for value in controls_rates)
-            or body.count not in controls["counts"]
+            or body.count > min(controls["max_count"], controls["unit_windows"][body.unit])
         ):
             raise HTTPException(422, "Unsupported replay control")
         with lock:

@@ -1966,7 +1966,7 @@ def bandwidth_whatif(
     }
 
 
-# ---- Evaluator bench: committed evidence only (read-only) ---------------------------------------
+# ---- Replay bench: committed evidence only (read-only) ---------------------------------------
 def _artifact_path(relative: str) -> Path | None:
     path = repo.safe_path(repo.DATA_ROOT, relative)
     return path if path is not None and path.is_file() else None
@@ -2253,7 +2253,7 @@ def _bench_device_section() -> tuple[dict[str, Any] | None, str | None]:
 
 @app.get("/api/bench/evidence")
 def bench_evidence() -> dict[str, Any]:
-    """Recorded, committed results for the evaluator bench; never re-runs anything."""
+    """Recorded, committed results for the replay bench; never re-runs anything."""
     builders = (
         ("shhs", _bench_shhs_section),
         ("sleepedf", _bench_sleepedf_section),

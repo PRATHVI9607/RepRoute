@@ -1,4 +1,4 @@
-"""Replay real processed windows through the edge-cloud runtime for the evaluator bench."""
+"""Replay real processed windows through the edge-cloud runtime for the replay bench (/bench)."""
 
 from __future__ import annotations
 
@@ -23,7 +23,8 @@ from kai.edge.bundle import Bundle, BundleError, load_bundle
 from kai.edge.runtime import EdgeConfig, run_edge
 
 LINK_RATES_BPS = (64000.0, 256000.0, 1000000.0)
-COUNTS = (10, 20, 30)
+# 20 ms per window: 2000 windows replay in ~40 s, inside the page's 120 s poll limit
+MAX_COUNT = 2000
 PERIOD_MS = 20.0
 SELECTOR = "s1_greedy_safe"
 DEADLINE_MS = 250.0
@@ -44,12 +45,29 @@ def _refuse_shhs(ws: WindowSet) -> None:
         raise ValueError("SHHS is refused: unit IDs are NSRR participant IDs (DUA)")
 
 
+def _test_units(ws: WindowSet, bundle: Bundle) -> list[int]:
+    """Indexes of the units the bundle's fold held out as test; [] when its split file is absent."""
+    m = bundle.manifest
+    root = Path(__file__).resolve().parents[1]
+    paths = [*root.glob(f"data/splits/*_{m.split_id}.json"),
+             *root.glob(f"transfer/*/data/splits/*_{m.split_id}.json")]  # fmt: skip
+    if len(paths) != 1:
+        return []
+    folds = json.loads(paths[0].read_text())["folds"]
+    fold = next((f for f in folds if f["fold"] == m.fold and f.get("repeat", 0) == m.repeat), None)
+    if fold is None:
+        return []
+    test = set(fold["test"])
+    return [i for i, unit in enumerate(np.unique(ws.bearing_id).tolist()) if unit in test]
+
+
 def describe_inputs(dataset: Path, bundle_path: Path) -> dict[str, Any]:
     """Return the bounded control surface for these local artifacts."""
     ws = WindowSet.load(dataset)
     _refuse_shhs(ws)
     bundle = load_bundle(bundle_path)
     _check_compatibility(ws, bundle)
+    unit_windows = np.unique(ws.bearing_id, return_counts=True)[1]
     alphas = sorted(
         {round(float(entry.alpha), 12) for entry in bundle.lambdas.entries if entry.variant == "v0"}
     )
@@ -59,10 +77,13 @@ def describe_inputs(dataset: Path, bundle_path: Path) -> dict[str, Any]:
         "dataset_id": ws.dataset_id,
         "bundle_id": bundle.manifest.bundle_id,
         # Indexes only: raw unit IDs never reach the browser.
-        "units": list(range(len(np.unique(ws.bearing_id)))),
+        "units": list(range(len(unit_windows))),
+        "unit_windows": [int(n) for n in unit_windows],
+        # Units the bundle never trained or calibrated on: the only honest ones to replay.
+        "test_units": _test_units(ws, bundle),
         "alphas": alphas,
         "link_rates_bps": list(LINK_RATES_BPS),
-        "counts": list(COUNTS),
+        "max_count": MAX_COUNT,
         "period_ms": PERIOD_MS,
         "selector": SELECTOR,
         "notice": "Accelerated localhost replay of real processed windows; functional slice only, "
@@ -78,8 +99,8 @@ def load_inputs(
     alpha: float,
     shape_bps: float,
 ) -> tuple[WindowSet, Bundle]:
-    if not isinstance(count, int) or not 1 <= count <= max(COUNTS):
-        raise ValueError(f"count must be an integer in 1..{max(COUNTS)}")
+    if not isinstance(count, int) or not 1 <= count <= MAX_COUNT:
+        raise ValueError(f"count must be an integer in 1..{MAX_COUNT}")
     if not isinstance(alpha, (int, float)) or not math.isfinite(alpha) or not 0.0 < alpha < 1.0:
         raise ValueError("alpha must be a finite value in (0, 1)")
     if not isinstance(shape_bps, (int, float)) or not any(

@@ -2,9 +2,8 @@
 
 **Sufficiency-certified representation selection for edge–cloud industrial IoT**
 
-> **SDG 9 — Industry, Innovation and Infrastructure.** Kai helps factories monitor machines over
-> cheap, unreliable networks without losing diagnostic quality, and proves how much quality can be
-> lost.
+> Kai helps factories monitor machines over cheap, unreliable networks without losing diagnostic
+> quality, and proves how much quality can be lost.
 
 ---
 
@@ -385,18 +384,7 @@ uncertified.
 
 ---
 
-## 12. Relevance to SDG 9
-
-| SDG 9 target | Contribution |
-|---|---|
-| **9.1** Reliable, resilient infrastructure | Predictive maintenance keeps machines running; the certificate bounds, in expectation, how often compression changes the cloud model's decision |
-| **9.4** Resource-efficient, clean technology | Sends as little as 0.2 % of the raw data when that is safe: less bandwidth, radio energy and cloud compute |
-| **9.5** Research and technological capability | Open, reproducible benchmark with an honest evaluation protocol, across eight datasets and five sensor domains |
-| **9.c** Access to communication technology | Works on low-bandwidth, metered and intermittent links, where industrial IoT is hardest to deploy |
-
----
-
-## 13. Limitations
+## 12. Limitations
 
 - The certificate controls agreement with the cloud model, not its correctness; that model's
   macro-F1 on unseen machines is 0.60 (majority class 0.18).
@@ -410,7 +398,7 @@ uncertified.
 
 ---
 
-## 14. Future work
+## 13. Future work
 
 1. Raspberry Pi runs and measured energy (the real test of H4).
 2. SHHS (≈ 5 800 subjects): enough units for group CRC and an unseen test of the agreed fixes.
@@ -421,14 +409,14 @@ uncertified.
 
 ---
 
-## 15. Summary
+## 14. Summary
 
 ```mermaid
 flowchart LR
     P["Problem<br/>what should a sensor send?"] --> M["Method<br/>certify, then optimize"]
     M --> S["System<br/>edge + cloud + simulator"]
     S --> R["Results<br/>mean risk below α on unseen units;<br/>adaptivity fails its value test"]
-    R --> I["Impact (SDG 9)<br/>reliable monitoring<br/>on cheap networks"]
+    R --> I["Impact<br/>reliable monitoring<br/>on cheap networks"]
 ```
 
 **One sentence:** Kai lets an industrial sensor send as little data as possible and bound, in

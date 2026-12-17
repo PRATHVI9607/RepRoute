@@ -6,7 +6,7 @@ import { api } from '../services/api'
 import type { SearchItem } from '../types/api'
 
 const navGroups = [
-  { title: 'DEMO', items: [{ to: '/', label: 'Research Overview', icon: LayoutDashboard }, { to: '/live', label: 'Live edge', icon: Radio }, { to: '/demo', label: 'Live Demo', icon: Play }, { to: '/bench', label: 'Evaluator Bench', icon: Microscope }, { to: '/shhs-replay', label: 'SHHS Replay', icon: Activity }] },
+  { title: 'DEMO', items: [{ to: '/', label: 'Research Overview', icon: LayoutDashboard }, { to: '/live', label: 'Live edge', icon: Radio }, { to: '/demo', label: 'Live Demo', icon: Play }, { to: '/bench', label: 'Replay Bench', icon: Microscope }, { to: '/shhs-replay', label: 'SHHS Replay', icon: Activity }] },
   { title: 'RESULTS', items: [{ to: '/certification', label: 'Certification Analysis', icon: ShieldCheck }, { to: '/results', label: 'Before / After', icon: ChartNoAxesCombined }, { to: '/selection', label: 'Selection & Cost', icon: ChartNoAxesCombined }, { to: '/network', label: 'Network & System', icon: Network }, { to: '/experiments', label: 'Experiments & Results', icon: TableProperties }] },
   { title: 'EXPLORE', items: [{ to: '/datasets', label: 'Datasets & Models', icon: Boxes }, { to: '/windows', label: '64 ms Window Analysis', icon: Timer }, { to: '/representations', label: 'Representation Lab', icon: FlaskConical }, { to: '/decision', label: 'Decision Inspector', icon: Gauge }, { to: '/artifacts', label: 'Research Artifacts', icon: GitBranch }] },
 ]

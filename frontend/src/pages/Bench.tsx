@@ -9,9 +9,9 @@ export function Bench() {
   return <div className="bench-page">
     <div className="page-title-row">
       <div>
-        <div className="eyebrow">KAI <span className="slash">/</span> EVALUATOR BENCH</div>
+        <div className="eyebrow">KAI <span className="slash">/</span> REPLAY BENCH</div>
         <h1>Test the trade-off yourself</h1>
-        <p className="subtitle">Start with a real short replay on this machine, then check the committed experimental results behind it. Plain language for SDG 9 evaluators; nothing here is a certified deployment or a statistical result.</p>
+        <p className="subtitle">Start with a real short replay on this machine, then check the committed experimental results behind it. Nothing here is a certified deployment or a statistical result.</p>
       </div>
     </div>
 
@@ -36,7 +36,7 @@ export function Bench() {
       </div>
       <div className="bench-meaning-grid">
         <div className="bench-meaning-card">
-          <span className="bench-meaning-tag">SDG 9 · Industry</span>
+          <span className="bench-meaning-tag">Industry</span>
           <h3>Useful decisions over weaker links</h3>
           <p>The runtime chooses only from the certified-safe set for each window, so an industrial sensor can keep operating on links that would otherwise be too slow or too expensive.</p>
         </div>

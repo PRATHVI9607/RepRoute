@@ -56,7 +56,8 @@ const config: BenchConfig = {
   units: [0, 1],
   alphas: [0.02, 0.05, 0.1],
   link_rates_bps: [64000, 256000, 1000000],
-  counts: [10, 20, 30],
+  unit_windows: [40, 25],
+  max_count: 2000,
   period_ms: 20,
   selector: 's1_greedy_safe',
   notice: 'Accelerated localhost replay of real processed windows; functional slice only.',
@@ -133,7 +134,7 @@ describe('Bench recorded evidence', () => {
     const recorded = screen.getByRole('heading', { name: /what the committed experiments show/i })
     expect(live.compareDocumentPosition(recorded) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(await screen.findByText('31.3%')).toBeInTheDocument()
-    expect(screen.getAllByText(/SDG 9/).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/SDG|evaluator/i)).not.toBeInTheDocument()
     expect(screen.getByText(/Recorded evidence/i)).toBeInTheDocument()
   })
 
@@ -230,6 +231,20 @@ describe('Bench live slice', () => {
       expect(String(url)).not.toContain('test-secret')
       expect(options.headers['X-Replay-Token']).toBe('test-secret')
     }
+  })
+
+  it('defaults to the first held-out test unit, alpha 5 %, fastest link and up to 300 windows', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response({ ...config, test_units: [1] })))
+    render(<LiveSlice />)
+    fireEvent.change(screen.getByLabelText(/service token/i), { target: { value: 'test-secret' } })
+    fireEvent.click(screen.getByRole('button', { name: /connect local service/i }))
+    const unit = (await screen.findByLabelText(/test unit/i)) as HTMLSelectElement
+    expect(unit.value).toBe('1')
+    expect(unit.selectedOptions[0].textContent).toMatch(/test, never seen/)
+    expect(screen.getByRole('option', { name: /Unit 1 \(seen in training\)/ })).toBeInTheDocument()
+    expect((screen.getByLabelText(/risk budget/i) as HTMLSelectElement).value).toBe('0.05')
+    expect((screen.getByLabelText(/link speed/i) as HTMLSelectElement).value).toBe('1000000')
+    expect((screen.getByLabelText(/^windows/i) as HTMLInputElement).value).toBe('25')
   })
 
   it('shows a returned service error once', async () => {

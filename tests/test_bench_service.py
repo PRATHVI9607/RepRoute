@@ -18,7 +18,8 @@ CONFIG = {
     "units": [0, 1],
     "alphas": [0.02, 0.05, 0.1],
     "link_rates_bps": [64000.0, 256000.0, 1000000.0],
-    "counts": [10, 20, 30],
+    "unit_windows": [40, 25],
+    "max_count": 2000,
     "period_ms": 20.0,
     "selector": "s1_greedy_safe",
     "notice": "Functional replay only.",
@@ -126,8 +127,9 @@ def test_validation_rejects_unsupported_controls(service) -> None:
         {"unit": 99},
         {"alpha": 0.5},
         {"shape_bps": 12345.0},
-        {"count": 5},
-        {"count": 31},
+        {"count": 0},
+        {"count": 26},  # unit 1 holds only 25 windows
+        {"count": 2001},
         {"output": "../escape"},
     ):
         response = client.post("/runs", headers=headers(), json={**base, **change})
